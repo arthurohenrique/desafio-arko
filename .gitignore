@@ -1,0 +1,20 @@
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python (ETL)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Databricks CLI / Asset Bundles
+.databricks/
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
