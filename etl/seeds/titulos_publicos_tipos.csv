@@ -1,0 +1,9 @@
+tipo_titulo,indexador,juros_semestrais,categoria,ajuste_ano_nome,observacao
+Tesouro Selic,SELIC,false,TRADICIONAL,0,
+Tesouro Prefixado,PREFIXADO,false,TRADICIONAL,0,
+Tesouro Prefixado com Juros Semestrais,PREFIXADO,true,TRADICIONAL,0,
+Tesouro IPCA+,IPCA,false,TRADICIONAL,0,
+Tesouro IPCA+ com Juros Semestrais,IPCA,true,TRADICIONAL,0,
+Tesouro IGPM+ com Juros Semestrais,IGPM,true,TRADICIONAL,0,Título antigo que não é mais vendido
+Tesouro Renda+ Aposentadoria Extra,IPCA,false,RENDA_MAIS,-19,O ano do nome é o ano de conversão; o vencimento é o último dos 20 anos de renda mensal
+Tesouro Educa+,IPCA,false,EDUCA_MAIS,-4,O ano do nome é o ano de conversão; o vencimento é o último dos 5 anos de renda mensal

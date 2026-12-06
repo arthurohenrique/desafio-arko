@@ -100,3 +100,41 @@ Nenhum dado de ativo, preço, cota, provento, emissor, regra ou parâmetro é gr
 Um único comando roda as duas etapas em sequência, para manter o ETL reprodutível do zero.
 
 **Consequência:** a camada bronze guarda o arquivo exatamente como veio da fonte, com a URL e a data da coleta. Assim a origem de cada dado continua rastreável, mesmo com o download feito fora do Databricks.
+
+## D-010 · Catálogo criado por SQL
+
+**Status:** aceita (Fase 1)
+
+**Contexto:** no Free Edition, a API de catálogos (`databricks catalogs create`) recusa a criação com "Metastore storage root URL does not exist". O comando SQL `CREATE CATALOG` funciona, porque usa o armazenamento padrão da conta.
+
+**Decisão:** toda a infraestrutura (catálogo, schemas e Volume) é criada por SQL, pelo SQL Warehouse, a partir de [etl/sql/00_infra.sql](../etl/sql/00_infra.sql). Os comandos usam `IF NOT EXISTS`, então podem rodar a cada execução.
+
+## D-011 · Histórico e janelas de coleta do SGS
+
+**Status:** aceita (Fase 1)
+
+**Decisão:** as séries do SGS são coletadas desde 01/01/2015, em janelas de 5 anos.
+
+**Motivo:** o gráfico precisa de até 36 meses, e a regra de "histórico longo" dos fundos compara o fundo com o CDI em prazos maiores. Desde 2015 cobre com folga. A API do SGS aceita no máximo 10 anos por consulta em séries diárias (resposta: "O sistema aceita uma janela de consulta de, no máximo, 10 anos em séries de periodicidade diária"). Janelas de 5 anos ficam dentro do limite.
+
+**Consequência:** a data de início de cada série fica no seed `series_sgs.csv`; mudar o histórico não exige mexer em código.
+
+## D-012 · Severidade das checagens de qualidade
+
+**Status:** aceita (Fase 1)
+
+**Decisão:** cada checagem tem uma severidade.
+- **falha:** para o Job. Usada quando o dado errado chegaria à tela: duplicidade na silver, buraco no histórico do CDI, da Selic ou do IPCA, taxa diária zerada, data inválida, tipo de título sem classificação, tabela gold vazia.
+- **aviso:** fica registrado em `ops.dq_resultados` sem parar o Job. Usada quando o problema está na própria fonte e o ETL já o trata: preço do Tesouro nulo ou zerado (a linha fica fora do gold), dias sem preço no arquivo do Tesouro, salto de preço acima de 15% em um dia, dado desatualizado.
+
+**Motivo:** o arquivo do Tesouro tem preços zerados e dias sem publicação desde 2004. Parar o Job por isso impediria qualquer carga; descartar a linha e registrar a contagem mantém o gold limpo e o problema visível.
+
+## D-013 · Nome comercial do Renda+ e do Educa+
+
+**Status:** aceita (Fase 1)
+
+**Contexto:** no arquivo do Tesouro, o vencimento do Renda+ e do Educa+ é a data do último pagamento de renda, não o ano que aparece no nome do produto. Exemplo: o Renda+ 2030 vence em 15/12/2049 (20 anos de renda a partir de 2030), e o Educa+ 2030 vence em 15/12/2034 (5 anos de renda).
+
+**Decisão:** o seed `titulos_publicos_tipos.csv` guarda o ajuste entre o ano de vencimento e o ano do nome (`-19` para Renda+, `-4` para Educa+, `0` para os demais). O nome de exibição usa o ano ajustado; a data de vencimento continua a original.
+
+**Consequência:** as regras de vencimento (ex.: "2040 em diante fica de fora") devem usar a data de vencimento real, não o ano do nome. Isso entra no motor de regras (Fase 3).

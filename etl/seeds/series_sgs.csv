@@ -1,0 +1,4 @@
+codigo,indice,nome,unidade,periodicidade,data_inicio
+12,CDI,Taxa DI (CDI),percentual_ao_dia,diaria,2015-01-01
+11,SELIC,Taxa Selic,percentual_ao_dia,diaria,2015-01-01
+433,IPCA,IPCA - variação mensal,percentual_ao_mes,mensal,2015-01-01
