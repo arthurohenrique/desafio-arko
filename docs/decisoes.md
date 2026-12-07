@@ -252,3 +252,18 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 - **Tesouro sem ano:** se só um título do tipo está à venda, ele é usado; senão, a resposta lista os anos à venda e pede o vencimento.
 
 **Limitação:** um nome que não está em nenhuma tabela (banco fora do IF.data, empresa sem ação na bolsa) não é encontrado. A análise segue com as características digitadas, e as regras com `se_faltar_dado = reprova` decidem.
+
+## D-021 · Telas e gráfico
+
+**Status:** aceita (Fase 6)
+
+**Decisão:**
+- **Gráfico próprio em SVG**, sem biblioteca: duas séries e um eixo não justificam uma dependência, e o SVG à mão dá controle sobre acessibilidade (teclado, leitor de tela) e sobre as cores do design system.
+- **Retorno acumulado desde o início da janela**, um eixo só. Os números da legenda saem da mesma série que desenha as linhas, para a tela nunca mostrar dois valores diferentes para a mesma janela (conferido: batem com `gold.rentabilidade_janela`).
+- **Comparação:** contra o CDI, "% do CDI" (a medida que a filosofia usa); contra IFIX, Ibovespa e IPCA, a diferença em pontos percentuais.
+- **Cores:** ativo azul (`#1E6EF4` no claro, `#409CFF` no escuro) e benchmark cinza (`#6C6C70` e `#7C7C80`). No validador de paleta, passam em separação para daltonismo (ΔE ≥ 18), separação normal (ΔE ≥ 19) e contraste (≥ 3:1). O cinza reprova de propósito no piso de saturação: ele é o tom de "fundo" da ênfase, não uma cor de categoria. O cinza do escuro foi escurecido em relação ao `systemGray` do HIG porque o claro ficava a ΔE 13 do azul.
+- **Regras na resposta:** as que decidiram ficam abertas, com a alternativa ao lado da regra violada; as demais ficam recolhidas em "Outras regras avaliadas", para o veredito não se perder entre 15 linhas.
+- **Ativo não identificado** usa a mesma tela de resultado: o motor responde "não recomenda" e diz o que faltou, em vez de uma tela de erro.
+- **Sem barra lateral:** o enunciado não define navegação. A tela inicial é só a pergunta, a busca e exemplos; Regras, Dados e Auditoria ficam como links numa barra fina no topo. Barra lateral e barra de abas davam a quatro áreas o mesmo peso, quando só uma é a tarefa principal.
+- **Regras, Dados e Auditoria** são componentes de servidor com `Suspense`: o cabeçalho sai pré-renderizado e o conteúdo chega do Databricks (ou do Supabase) em streaming, com esqueleto no lugar.
+

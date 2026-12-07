@@ -1,33 +1,28 @@
 "use client";
 
 /**
- * Estrutura do app, como recomenda o HIG para quatro áreas de mesmo nível:
- * - telas largas (≥ 1024 px): barra lateral fixa à esquerda, sempre visível;
- * - telas estreitas: barra de abas na parte de baixo, sobre o conteúdo, com material translúcido.
- * O material fica só na camada de navegação; o conteúdo nunca é translúcido.
+ * Estrutura do app: uma barra fina no topo e o conteúdo numa coluna central.
+ *
+ * A tarefa principal é uma só (analisar um ativo), então ela ocupa a tela inteira; Regras, Dados e
+ * Auditoria são consultas de apoio e ficam como links discretos na barra. O material translúcido
+ * fica só na barra; o conteúdo nunca é translúcido (HIG, Materials).
  */
 
-import { ClipboardList, Database, Scale, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-const AREAS = [
-  { href: "/", rotulo: "Analisar", Icone: Search },
-  { href: "/auditoria", rotulo: "Auditoria", Icone: ClipboardList },
-  { href: "/regras", rotulo: "Regras", Icone: Scale },
-  { href: "/dados", rotulo: "Dados", Icone: Database },
+const LINKS = [
+  { href: "/regras", rotulo: "Regras" },
+  { href: "/dados", rotulo: "Dados" },
+  { href: "/auditoria", rotulo: "Auditoria" },
 ] as const;
-
-function ativa(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-}
 
 export function Casca({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="min-h-dvh lg:flex">
+    <div className="min-h-dvh">
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-controle bg-destaque-preenchido px-4 py-2 text-sobre-destaque focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -35,61 +30,35 @@ export function Casca({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
 
-      {/* Barra lateral (telas largas) */}
-      <nav aria-label="Áreas" className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-material-borda bg-material px-3 py-5 backdrop-blur-xl lg:flex">
-        <p className="mb-6 px-3 text-titulo-3 font-bold tracking-tight text-rotulo">
-          Recomendador
-          <span className="block text-subtitulo font-normal text-rotulo-2">de Ativos</span>
-        </p>
-        <ul className="flex flex-col gap-0.5">
-          {AREAS.map(({ href, rotulo, Icone }) => {
-            const atual = ativa(pathname, href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={atual ? "page" : undefined}
-                  className={`flex min-h-alvo items-center gap-3 rounded-controle px-3 text-corpo transition-colors ${
-                    atual ? "bg-destaque-suave font-semibold text-destaque" : "text-rotulo hover:bg-preenchimento-3"
-                  }`}
-                >
-                  <Icone aria-hidden className="size-5" strokeWidth={atual ? 2.4 : 2} />
-                  {rotulo}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-auto px-3 text-legenda text-rotulo-2">Dados lidos do Databricks em tempo real.</p>
-      </nav>
+      <header className="sticky top-0 z-40 border-b border-material-borda bg-material pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <nav aria-label="Principal" className="mx-auto flex h-13 max-w-3xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/" className="flex min-h-alvo items-center text-manchete font-semibold tracking-tight text-rotulo">
+            Recomendador<span className="hidden sm:inline">&nbsp;de Ativos</span>
+          </Link>
+          <ul className="flex items-center">
+            {LINKS.map(({ href, rotulo }) => {
+              const atual = pathname.startsWith(href);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={atual ? "page" : undefined}
+                    className={`flex min-h-alvo items-center rounded-controle px-2.5 text-subtitulo sm:px-3 ${
+                      atual ? "font-semibold text-rotulo" : "text-destaque hover:bg-preenchimento-3"
+                    }`}
+                  >
+                    {rotulo}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </header>
 
-      <main id="conteudo" className="min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <main id="conteudo" className="pb-[env(safe-area-inset-bottom)]">
         {children}
       </main>
-
-      {/* Barra de abas (telas estreitas) */}
-      <nav
-        aria-label="Áreas"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-material-borda bg-material pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
-      >
-        <ul className="mx-auto grid max-w-lg grid-cols-4">
-          {AREAS.map(({ href, rotulo, Icone }) => {
-            const atual = ativa(pathname, href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={atual ? "page" : undefined}
-                  className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 text-legenda-2 font-medium ${atual ? "text-destaque" : "text-rotulo-2"}`}
-                >
-                  <Icone aria-hidden className="size-6" strokeWidth={atual ? 2.4 : 1.9} />
-                  {rotulo}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
     </div>
   );
 }
@@ -109,5 +78,5 @@ export function CabecalhoPagina({ titulo, subtitulo, acessorio }: { titulo: stri
 
 /** Coluna de conteúdo com margens laterais do HIG (16 px no celular, mais no desktop). */
 export function Conteudo({ children, largura = "normal" }: { children: ReactNode; largura?: "normal" | "larga" }) {
-  return <div className={`mx-auto w-full px-4 pb-10 sm:px-6 lg:px-10 ${largura === "larga" ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>;
+  return <div className={`mx-auto w-full px-4 pb-10 sm:px-6 ${largura === "larga" ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>;
 }

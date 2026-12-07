@@ -1,12 +1,14 @@
-import { CabecalhoPagina, Conteudo } from "@/components/casca/Casca";
-import { Aviso } from "@/components/ui/Aviso";
+import { Analisador } from "@/components/analise/Analisador";
+import { Conteudo } from "@/components/casca/Casca";
 
-// Página provisória: a tela de análise entra na Fase 6.
 export default function Home() {
   return (
     <Conteudo>
-      <CabecalhoPagina titulo="Analisar" subtitulo="Digite um ativo como você falaria com um assessor." />
-      <Aviso titulo="Em construção">A tela de análise entra na próxima fase. A rota POST /api/analisar já funciona.</Aviso>
+      <header className="pb-5 pt-8 lg:pt-14">
+        <h1 className="text-titulo-1 font-bold tracking-tight text-rotulo">Qual ativo você quer analisar?</h1>
+        <p className="mt-1 text-subtitulo text-rotulo-2">Escreva como falaria com um assessor: tipo, emissor, taxa, liquidez e vencimento. Ticker e nome também valem.</p>
+      </header>
+      <Analisador />
     </Conteudo>
   );
 }

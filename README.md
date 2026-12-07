@@ -2,7 +2,7 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 5 concluída: a rota `POST /api/analisar` lê o Databricks e aplica as regras; o design system (HIG) e a navegação estão prontos. Faltam as telas (Fase 6) e o deploy.
+> **Status:** Fase 6 concluída (telas): Analisar, Regras e Dados leem o Databricks em tempo real; a Auditoria lê o Supabase. Faltam o projeto Supabase (auditoria e login), o deploy na Vercel e as Fases 7 e 8.
 
 ## Arquitetura
 
@@ -50,7 +50,7 @@ Baseado no [Apple Human Interface Guidelines](https://developer.apple.com/design
   - O azul de destaque e as cores dos vereditos (verde, laranja, vermelho) usam as variantes de contraste aumentado do HIG no modo claro, para garantir contraste de pelo menos 4,5:1 com o texto.
   - O `secondaryLabel` ficou um pouco mais escuro que o do HIG (opacidade 0,72 em vez de 0,6) pelo mesmo motivo.
 - **Tipografia:** escala do Dynamic Type do iOS no tamanho padrão (Large Title 34, Title 1 28 … Caption 2 11), em `rem`, para acompanhar o zoom do navegador. Usa a fonte do sistema, que é a SF nos aparelhos Apple.
-- **Estrutura:** barra lateral em telas largas e barra de abas embaixo nas estreitas. O material translúcido fica só na navegação, e vira opaco com `prefers-reduced-transparency`.
+- **Estrutura:** uma barra fina no topo, com o nome do app e links para Regras, Dados e Auditoria, e o conteúdo numa coluna central. A análise é a única tarefa principal, então ocupa a tela; as outras áreas são consultas de apoio. O material translúcido fica só na barra e vira opaco com `prefers-reduced-transparency`.
 - **Componentes** ([web/components/ui](web/components/ui)):
   - campo de busca;
   - lista agrupada com separadores recuados;
@@ -68,6 +68,20 @@ Baseado no [Apple Human Interface Guidelines](https://developer.apple.com/design
 ### Gráfico
 
 Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_janela`, com o benchmark de `config.benchmarks`. CDB, LCI, LCA e debêntures não têm histórico público. Para eles, o gráfico é uma **simulação** da taxa digitada sobre o histórico real do CDI ou do IPCA, marcada como simulada na tela.
+
+- **Um eixo só:** ativo e benchmark partem de 0% no início da janela (12, 24 ou 36 meses), então a comparação é direta, sem eixo duplo.
+- **Cores:** o ativo usa a cor de destaque e o benchmark, cinza (ênfase no que foi pesquisado). Validadas para daltonismo e contraste no claro e no escuro ([D-021](docs/decisoes.md#d-021--telas-e-gráfico)).
+- **Nunca só pela cor:** legenda com nome e valor da janela, valor no fim de cada linha e tabela mês a mês.
+- **Leitura:** cruz que acompanha o mouse ou o toque; com o teclado, as setas andam mês a mês e o leitor de tela anuncia os valores.
+
+### Telas
+
+| Tela | O que mostra | De onde lê |
+| --- | --- | --- |
+| Analisar | Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses, gráfico e as tabelas consultadas. A consulta fica na URL (`/?q=HGLG11`) | `POST /api/analisar` (Databricks) |
+| Regras | Como cada efeito pesa no veredito, a ordem de alocação, as 35 regras por seção (com a condição em JSON Logic) e os parâmetros | `config.regras`, `config.parametros`, `config.objetivos` |
+| Dados | Resultado das checagens de qualidade da última execução, última coleta de cada fonte e as tabelas de cada camada com o comentário gravado pelo ETL | `ops.dq_resultados`, `bronze.coleta_manifesto`, `information_schema.tables` |
+| Auditoria | As últimas 100 análises, com veredito, regras decisivas e tempo de resposta; um toque refaz a análise | Supabase, tabela `consultas` |
 
 ## Estrutura do repositório
 
@@ -105,7 +119,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | 3 | Motor de regras em TypeScript, com testes | concluída |
 | 4 | Backend Next.js lendo do Databricks | concluída (auditoria aguarda o projeto Supabase) |
 | 5 | Design system baseado no Apple HIG | concluída |
-| 6 | Telas: análise, auditoria, regras, dados | pendente |
+| 6 | Telas: análise, auditoria, regras, dados | concluída (login e deploy aguardam Supabase e token do Databricks) |
 | 7 | Robustez: testes e2e, acessibilidade, warm-up | pendente |
 | 8 | Entrega: README final, vídeo, apresentação | pendente |
 

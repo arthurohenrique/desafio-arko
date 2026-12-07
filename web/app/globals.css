@@ -50,7 +50,9 @@
   --neutro: rgb(108 108 112);
   --neutro-soft: rgb(120 120 128 / 0.14);
 
-  /* Série de comparação no gráfico (HIG: Gray) */
+  /* Séries do gráfico: o ativo no destaque, o benchmark em cinza (ênfase). Validadas com o
+     validador de paleta da skill de dataviz: separação para daltonismo e contraste ≥ 3:1. */
+  --serie-ativo: rgb(30 110 244);
   --serie-benchmark: rgb(108 108 112);
 
   /* Material translúcido da barra de navegação */
@@ -94,7 +96,8 @@
     --neutro: rgb(174 174 178);
     --neutro-soft: rgb(120 120 128 / 0.24);
 
-    --serie-benchmark: rgb(174 174 178);
+    --serie-ativo: rgb(64 156 255);
+    --serie-benchmark: rgb(124 124 128);
 
     --material: rgb(28 28 30 / 0.72);
     --material-borda: rgb(255 255 255 / 0.1);
@@ -137,6 +140,8 @@
   --color-negativo-suave: var(--negativo-soft);
   --color-neutro: var(--neutro);
   --color-neutro-suave: var(--neutro-soft);
+  --color-serie-ativo: var(--serie-ativo);
+  --color-serie-benchmark: var(--serie-benchmark);
   --color-material: var(--material);
   --color-material-borda: var(--material-borda);
 
