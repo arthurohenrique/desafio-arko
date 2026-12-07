@@ -7,11 +7,14 @@ import { connection } from "next/server";
 
 import { aquecer, filosofia } from "@/lib/dados/consultas";
 import { ErroDatabricks } from "@/lib/dados/databricks";
+import { chaveDoCliente, limiteWarmup, respostaLimite } from "@/lib/limite";
 
 export const maxDuration = 60;
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection(); // responde a cada requisição, nunca na pré-renderização
+  const limite = limiteWarmup.verificar(chaveDoCliente(request));
+  if (!limite.permitido) return respostaLimite(limite);
   const inicio = Date.now();
   try {
     const [{ ok }, regras] = await Promise.all([aquecer(), filosofia()]);

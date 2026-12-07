@@ -2,7 +2,7 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 6 concluída (telas): Analisar, Regras e Dados leem o Databricks em tempo real; a Auditoria lê o Supabase. Faltam o projeto Supabase (auditoria e login), o deploy na Vercel e as Fases 7 e 8.
+> **Status:** Fase 7 concluída (robustez): 44 testes de ponta a ponta e de acessibilidade passam com dados reais, e a API tem limite de requisições. Faltam o projeto Supabase (auditoria e login), o deploy na Vercel e a Fase 8.
 
 ## Arquitetura
 
@@ -47,7 +47,7 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 Baseado no [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines), adaptado para web ([D-006](docs/decisoes.md#d-006--layout-baseado-no-apple-hig-adaptado-para-web)). A vitrine fica em `/design`.
 
 - **Cores semânticas** ([globals.css](web/app/globals.css)): os equivalentes de `label`, `secondaryLabel`, `systemGroupedBackground`, `separator` e `fill`, com versão clara e escura pelo `prefers-color-scheme`.
-  - O azul de destaque e as cores dos vereditos (verde, laranja, vermelho) usam as variantes de contraste aumentado do HIG no modo claro, para garantir contraste de pelo menos 4,5:1 com o texto.
+  - No modo claro, o azul de destaque e as cores dos vereditos (verde, laranja, vermelho) são mais escuros que as variantes de contraste aumentado do HIG: o texto de 12 px sobre o fundo suave dos selos precisa de pelo menos 4,5:1, o que o axe confere nos testes.
   - O `secondaryLabel` ficou um pouco mais escuro que o do HIG (opacidade 0,72 em vez de 0,6) pelo mesmo motivo.
 - **Tipografia:** escala do Dynamic Type do iOS no tamanho padrão (Large Title 34, Title 1 28 … Caption 2 11), em `rem`, para acompanhar o zoom do navegador. Usa a fonte do sistema, que é a SF nos aparelhos Apple.
 - **Estrutura:** uma barra fina no topo, com o nome do app e links para Regras, Dados e Auditoria, e o conteúdo numa coluna central. A análise é a única tarefa principal, então ocupa a tela; as outras áreas são consultas de apoio. O material translúcido fica só na barra e vira opaco com `prefers-reduced-transparency`.
@@ -120,7 +120,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | 4 | Backend Next.js lendo do Databricks | concluída (auditoria aguarda o projeto Supabase) |
 | 5 | Design system baseado no Apple HIG | concluída |
 | 6 | Telas: análise, auditoria, regras, dados | concluída (login e deploy aguardam Supabase e token do Databricks) |
-| 7 | Robustez: testes e2e, acessibilidade, warm-up | pendente |
+| 7 | Robustez: testes e2e, acessibilidade, limite de requisições | concluída |
 | 8 | Entrega: README final, vídeo, apresentação | pendente |
 
 ## Como rodar
@@ -137,6 +137,7 @@ pnpm dev
 Variáveis (ver [web/.env.example](web/.env.example)):
 - **Databricks:** `DATABRICKS_HOST`, `DATABRICKS_WAREHOUSE_ID`, `DATABRICKS_CATALOG` e `DATABRICKS_TOKEN`. Em desenvolvimento, o token pode ser trocado por `DATABRICKS_CONFIG_PROFILE`, o perfil do Databricks CLI já autenticado.
 - **Supabase (auditoria):** `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY`. Sem elas, a análise funciona e a auditoria fica desligada. A tabela é criada por [web/supabase/migrations](web/supabase/migrations).
+- **Limite de requisições (opcional):** `LIMITE_ANALISES_POR_MINUTO`, por IP (padrão 20). Acima disso, a API responde 429 com `Retry-After` ([D-022](docs/decisoes.md#d-022--robustez-limite-de-requisições-e-testes-de-ponta-a-ponta)).
 
 Teste rápido:
 
@@ -145,7 +146,7 @@ curl -s localhost:3000/api/warmup
 curl -s -X POST localhost:3000/api/analisar -H "Content-Type: application/json" -d '{"texto":"HGLG11"}'
 ```
 
-Testes do motor de regras (não precisam do Databricks: leem as regras dos seeds):
+Testes do motor de regras e do limite de requisições (não precisam do Databricks: leem as regras dos seeds):
 
 ```bash
 cd web
@@ -153,6 +154,21 @@ pnpm test        # Vitest
 pnpm typecheck
 pnpm lint
 ```
+
+Testes de ponta a ponta e de acessibilidade (Playwright + axe), com dados reais do Databricks:
+
+```bash
+cd web
+pnpm exec playwright install chromium   # uma vez
+pnpm e2e                                # gera o build, sobe na porta 3100 e roda tudo
+E2E_URL=https://<url-publicada> pnpm e2e # contra o ambiente publicado
+```
+
+| Arquivo | O que cobre |
+| --- | --- |
+| [e2e/analise.spec.ts](web/e2e/analise.spec.ts) | Os quatro exemplos do enunciado (veredito, objetivo, regra decisiva, fundamentos, DY, gráfico), ativo desconhecido, gráfico pelo teclado, URL e voltar, erro do Databricks com "tentar de novo", limite de requisições, validação da API |
+| [e2e/paginas.spec.ts](web/e2e/paginas.spec.ts) | Regras, Dados e Auditoria; navegação; nenhuma tela com rolagem horizontal (desktop e celular) |
+| [e2e/acessibilidade.spec.ts](web/e2e/acessibilidade.spec.ts) | axe (WCAG 2.1 AA) em todas as telas e em dois resultados completos, no claro e no escuro, com o conteúdo recolhido aberto |
 
 ### ETL do zero
 

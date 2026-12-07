@@ -7,6 +7,7 @@
 
 import { analisarTexto } from "@/lib/dados/analisar";
 import { ErroDatabricks } from "@/lib/dados/databricks";
+import { chaveDoCliente, limiteAnalise, respostaLimite } from "@/lib/limite";
 
 // O SQL Warehouse serverless pode levar alguns segundos para acordar.
 export const maxDuration = 60;
@@ -14,6 +15,9 @@ export const maxDuration = 60;
 const TAMANHO_MAXIMO = 200;
 
 export async function POST(request: Request) {
+  const limite = limiteAnalise.verificar(chaveDoCliente(request));
+  if (!limite.permitido) return respostaLimite(limite);
+
   let texto: unknown;
   try {
     ({ texto } = (await request.json()) as { texto?: unknown });

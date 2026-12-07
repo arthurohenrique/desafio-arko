@@ -277,7 +277,8 @@ export function GraficoRentabilidade({ grafico }: { grafico: Grafico }) {
 
       <details className="group text-subtitulo">
         <summary className="flex min-h-alvo cursor-pointer items-center text-destaque">Ver valores mês a mês</summary>
-        <div className="mt-1 max-h-72 overflow-auto rounded-controle border border-separador">
+        {/* Rola por conta própria: precisa de foco pelo teclado e de nome (axe, scrollable-region-focusable). */}
+        <div tabIndex={0} role="region" aria-label="Valores mês a mês" className="mt-1 max-h-72 overflow-auto rounded-controle border border-separador">
           <table className="numeros w-full text-left text-subtitulo">
             <caption className="sr-only">Retorno acumulado desde {mesLongo(pontos[0].mes)}</caption>
             <thead className="sticky top-0 bg-celula-2 text-nota text-rotulo-2">

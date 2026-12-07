@@ -267,3 +267,20 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 - **Sem barra lateral:** o enunciado não define navegação. A tela inicial é só a pergunta, a busca e exemplos; Regras, Dados e Auditoria ficam como links numa barra fina no topo. Barra lateral e barra de abas davam a quatro áreas o mesmo peso, quando só uma é a tarefa principal.
 - **Regras, Dados e Auditoria** são componentes de servidor com `Suspense`: o cabeçalho sai pré-renderizado e o conteúdo chega do Databricks (ou do Supabase) em streaming, com esqueleto no lugar.
 
+## D-022 · Robustez: limite de requisições e testes de ponta a ponta
+
+**Status:** aceita (Fase 7)
+
+**Decisão:**
+- **Limite por IP em janela deslizante**, em memória: 20 análises por minuto (`LIMITE_ANALISES_POR_MINUTO`) e 6 warm-ups por minuto. Acima disso, 429 com `Retry-After`, e a tela diz quanto esperar. O IP vem do primeiro endereço de `x-forwarded-for`, que a Vercel preenche.
+- **Testes de ponta a ponta com dados reais**, sem mock do Databricks: o que se quer provar é que a plataforma responde certo com as tabelas do ETL. Só os estados de erro (Databricks fora do ar, 429) usam resposta interceptada, porque não dá para provocá-los de forma confiável.
+- **Acessibilidade com axe** em todas as telas, no claro e no escuro, abrindo o conteúdo recolhido. Seções com título passaram a ter nome acessível (`aria-labelledby`), o que também deixa os testes achar cada parte pela função, como um leitor de tela acha.
+- **O que o axe achou e foi corrigido:**
+  - contraste do texto dos selos e do azul de destaque no modo claro (3,8 a 4,4:1): as cores ficaram mais escuras, todas acima de 4,5:1;
+  - rótulo secundário sobre o fundo cinza (4,49:1): opacidade de 0,72 para 0,76;
+  - `<dt>`/`<dd>` dois níveis abaixo do `<dl>` na tabela de fundamentos: o separador recuado virou pseudo-elemento;
+  - tabela mês a mês com rolagem própria sem foco pelo teclado: ganhou `tabIndex` e nome.
+- **Token nos testes locais:** o build de produção só aceita `DATABRICKS_TOKEN` (nunca o CLI). Para rodar os testes sem criar um token pessoal, a configuração do Playwright pega um token temporário do CLI e o passa só ao servidor de teste.
+
+**Limitação:** o limite em memória vale por instância do servidor; na Vercel, instâncias diferentes contam à parte. Para um limite global, o mesmo contrato (`verificar(chave)`) iria para um Redis ou para as regras de firewall da Vercel. Para o volume de uma avaliação, a versão em memória basta e não adiciona serviço.
+

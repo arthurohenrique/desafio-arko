@@ -23,7 +23,8 @@
 
   /* Texto (HIG: label, secondaryLabel, tertiaryLabel) */
   --label: rgb(0 0 0);
-  --secondary-label: rgb(60 60 67 / 0.72);
+  /* 0,76 em vez de 0,6 do HIG: texto pequeno sobre o fundo agrupado precisa de ≥ 4,5:1 (axe). */
+  --secondary-label: rgb(60 60 67 / 0.76);
   --tertiary-label: rgb(60 60 67 / 0.45);
   --quaternary-label: rgb(60 60 67 / 0.18);
 
@@ -35,19 +36,20 @@
   --tertiary-fill: rgb(118 118 128 / 0.12);
 
   /* Destaque (HIG: Blue, contraste aumentado no claro para texto branco ≥ 4,5:1) */
-  --tint: rgb(30 110 244);
-  --tint-fill: rgb(30 110 244);
+  --tint: rgb(0 96 223);
+  --tint-fill: rgb(0 96 223);
   --on-tint: rgb(255 255 255);
   --tint-soft: rgb(30 110 244 / 0.12);
 
-  /* Estados (HIG: Green, Orange, Red; contraste aumentado no claro) */
-  --positivo: rgb(0 137 50);
+  /* Estados (HIG: Green, Orange, Red). No claro, mais escuros que o contraste aumentado do HIG:
+     texto de 12 px sobre o fundo suave dos selos precisa de ≥ 4,5:1 (conferido com axe). */
+  --positivo: rgb(0 112 40);
   --positivo-soft: rgb(52 199 89 / 0.16);
-  --atencao: rgb(197 83 0);
+  --atencao: rgb(166 66 0);
   --atencao-soft: rgb(255 141 40 / 0.18);
-  --negativo: rgb(233 21 45);
+  --negativo: rgb(196 12 36);
   --negativo-soft: rgb(255 56 60 / 0.14);
-  --neutro: rgb(108 108 112);
+  --neutro: rgb(96 96 100);
   --neutro-soft: rgb(120 120 128 / 0.14);
 
   /* Séries do gráfico: o ativo no destaque, o benchmark em cinza (ênfase). Validadas com o
