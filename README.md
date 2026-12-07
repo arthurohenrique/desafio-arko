@@ -2,7 +2,7 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 4 concluída: a rota `POST /api/analisar` lê o Databricks, aplica as regras e devolve veredito, fundamentos, gráfico e DY. Faltam as telas (Fases 5 e 6) e o deploy.
+> **Status:** Fase 5 concluída: a rota `POST /api/analisar` lê o Databricks e aplica as regras; o design system (HIG) e a navegação estão prontos. Faltam as telas (Fase 6) e o deploy.
 
 ## Arquitetura
 
@@ -41,6 +41,29 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 | Emissor de CDB/LCI/LCA | apelido em `gold.emissor_apelido` (ex.: "itau", "banco do brasil"); senão, o nome precisa abrir o nome da instituição no IF.data ("inter" → "BANCO INTER S.A.") |
 | Tesouro | tipo + ano do nome em `gold.dim_titulo_publico`; sem o ano, a resposta lista os anos à venda |
 | Debênture, CRI, CRA | nome da empresa em `gold.dim_acao` (valor de mercado) |
+
+### Design system
+
+Baseado no [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines), adaptado para web ([D-006](docs/decisoes.md#d-006--layout-baseado-no-apple-hig-adaptado-para-web)). A vitrine fica em `/design`.
+
+- **Cores semânticas** ([globals.css](web/app/globals.css)): os equivalentes de `label`, `secondaryLabel`, `systemGroupedBackground`, `separator` e `fill`, com versão clara e escura pelo `prefers-color-scheme`.
+  - O azul de destaque e as cores dos vereditos (verde, laranja, vermelho) usam as variantes de contraste aumentado do HIG no modo claro, para garantir contraste de pelo menos 4,5:1 com o texto.
+  - O `secondaryLabel` ficou um pouco mais escuro que o do HIG (opacidade 0,72 em vez de 0,6) pelo mesmo motivo.
+- **Tipografia:** escala do Dynamic Type do iOS no tamanho padrão (Large Title 34, Title 1 28 … Caption 2 11), em `rem`, para acompanhar o zoom do navegador. Usa a fonte do sistema, que é a SF nos aparelhos Apple.
+- **Estrutura:** barra lateral em telas largas e barra de abas embaixo nas estreitas. O material translúcido fica só na navegação, e vira opaco com `prefers-reduced-transparency`.
+- **Componentes** ([web/components/ui](web/components/ui)):
+  - campo de busca;
+  - lista agrupada com separadores recuados;
+  - controle segmentado (`radiogroup`, setas do teclado);
+  - selo de veredito (ícone + cor + texto; a cor nunca é o único sinal);
+  - botões preenchido, tingido e simples;
+  - avisos, esqueleto de carregamento e estado vazio.
+- **Acessibilidade:**
+  - alvos de toque de 44 px (36 px no controle segmentado);
+  - foco visível;
+  - link "pular para o conteúdo";
+  - `aria-current` na navegação;
+  - sem animações com `prefers-reduced-motion`.
 
 ### Gráfico
 
@@ -81,7 +104,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | 2 | Databricks: emissores, fundos da CVM, ações e FIIs, regras e parâmetros | concluída |
 | 3 | Motor de regras em TypeScript, com testes | concluída |
 | 4 | Backend Next.js lendo do Databricks | concluída (auditoria aguarda o projeto Supabase) |
-| 5 | Design system baseado no Apple HIG | pendente |
+| 5 | Design system baseado no Apple HIG | concluída |
 | 6 | Telas: análise, auditoria, regras, dados | pendente |
 | 7 | Robustez: testes e2e, acessibilidade, warm-up | pendente |
 | 8 | Entrega: README final, vídeo, apresentação | pendente |

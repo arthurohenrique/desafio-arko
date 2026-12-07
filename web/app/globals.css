@@ -1,26 +1,212 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Design system baseado no Apple Human Interface Guidelines, adaptado para a web.
+ * https://developer.apple.com/design/human-interface-guidelines
+ *
+ * - Cores semânticas (label, secondaryLabel, systemGroupedBackground...) com versões clara e escura.
+ *   Os valores seguem as tabelas do HIG; onde o contraste da cor padrão fica abaixo de 4,5:1 com o
+ *   texto (azul, verde, laranja e vermelho sobre fundo claro), usamos a variante de contraste aumentado.
+ * - Tipografia: escala do Dynamic Type do iOS no tamanho padrão (Large Title 34 ... Caption 2 11), em rem,
+ *   para acompanhar o zoom do navegador. Fonte do sistema (SF nos aparelhos Apple; ver docs/decisoes.md, D-006).
+ * - Alvo de toque mínimo de 44 px. Materiais translúcidos só na camada de navegação.
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  color-scheme: light dark;
+
+  /* Fundos (HIG: systemGroupedBackground e secondarySystemGroupedBackground) */
+  --grouped-background: rgb(242 242 247);
+  --secondary-grouped-background: rgb(255 255 255);
+  --tertiary-grouped-background: rgb(242 242 247);
+  --system-background: rgb(255 255 255);
+
+  /* Texto (HIG: label, secondaryLabel, tertiaryLabel) */
+  --label: rgb(0 0 0);
+  --secondary-label: rgb(60 60 67 / 0.72);
+  --tertiary-label: rgb(60 60 67 / 0.45);
+  --quaternary-label: rgb(60 60 67 / 0.18);
+
+  /* Linhas e preenchimentos (HIG: separator, systemFill...) */
+  --separator: rgb(60 60 67 / 0.29);
+  --opaque-separator: rgb(198 198 200);
+  --fill: rgb(120 120 128 / 0.2);
+  --secondary-fill: rgb(120 120 128 / 0.16);
+  --tertiary-fill: rgb(118 118 128 / 0.12);
+
+  /* Destaque (HIG: Blue, contraste aumentado no claro para texto branco ≥ 4,5:1) */
+  --tint: rgb(30 110 244);
+  --tint-fill: rgb(30 110 244);
+  --on-tint: rgb(255 255 255);
+  --tint-soft: rgb(30 110 244 / 0.12);
+
+  /* Estados (HIG: Green, Orange, Red; contraste aumentado no claro) */
+  --positivo: rgb(0 137 50);
+  --positivo-soft: rgb(52 199 89 / 0.16);
+  --atencao: rgb(197 83 0);
+  --atencao-soft: rgb(255 141 40 / 0.18);
+  --negativo: rgb(233 21 45);
+  --negativo-soft: rgb(255 56 60 / 0.14);
+  --neutro: rgb(108 108 112);
+  --neutro-soft: rgb(120 120 128 / 0.14);
+
+  /* Série de comparação no gráfico (HIG: Gray) */
+  --serie-benchmark: rgb(108 108 112);
+
+  /* Material translúcido da barra de navegação */
+  --material: rgb(249 249 249 / 0.78);
+  --material-borda: rgb(0 0 0 / 0.08);
+
+  --raio-grupo: 12px;
+  --raio-controle: 10px;
+  --alvo-minimo: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --grouped-background: rgb(0 0 0);
+    --secondary-grouped-background: rgb(28 28 30);
+    --tertiary-grouped-background: rgb(44 44 46);
+    --system-background: rgb(0 0 0);
+
+    --label: rgb(255 255 255);
+    --secondary-label: rgb(235 235 245 / 0.7);
+    --tertiary-label: rgb(235 235 245 / 0.42);
+    --quaternary-label: rgb(235 235 245 / 0.18);
+
+    --separator: rgb(84 84 88 / 0.65);
+    --opaque-separator: rgb(56 56 58);
+    --fill: rgb(120 120 128 / 0.36);
+    --secondary-fill: rgb(120 120 128 / 0.32);
+    --tertiary-fill: rgb(118 118 128 / 0.24);
+
+    --tint: rgb(92 184 255);
+    --tint-fill: rgb(30 110 244);
+    --on-tint: rgb(255 255 255);
+    --tint-soft: rgb(0 145 255 / 0.22);
+
+    --positivo: rgb(74 217 104);
+    --positivo-soft: rgb(48 209 88 / 0.2);
+    --atencao: rgb(255 160 86);
+    --atencao-soft: rgb(255 146 48 / 0.2);
+    --negativo: rgb(255 97 101);
+    --negativo-soft: rgb(255 66 69 / 0.2);
+    --neutro: rgb(174 174 178);
+    --neutro-soft: rgb(120 120 128 / 0.24);
+
+    --serie-benchmark: rgb(174 174 178);
+
+    --material: rgb(28 28 30 / 0.72);
+    --material-borda: rgb(255 255 255 / 0.1);
   }
 }
 
+/* Usuário pediu menos transparência: material opaco. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material: var(--secondary-grouped-background);
+  }
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Inter, Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-fundo: var(--grouped-background);
+  --color-celula: var(--secondary-grouped-background);
+  --color-celula-2: var(--tertiary-grouped-background);
+  --color-sistema: var(--system-background);
+  --color-rotulo: var(--label);
+  --color-rotulo-2: var(--secondary-label);
+  --color-rotulo-3: var(--tertiary-label);
+  --color-rotulo-4: var(--quaternary-label);
+  --color-separador: var(--separator);
+  --color-separador-opaco: var(--opaque-separator);
+  --color-preenchimento: var(--fill);
+  --color-preenchimento-2: var(--secondary-fill);
+  --color-preenchimento-3: var(--tertiary-fill);
+  --color-destaque: var(--tint);
+  --color-destaque-preenchido: var(--tint-fill);
+  --color-sobre-destaque: var(--on-tint);
+  --color-destaque-suave: var(--tint-soft);
+  --color-positivo: var(--positivo);
+  --color-positivo-suave: var(--positivo-soft);
+  --color-atencao: var(--atencao);
+  --color-atencao-suave: var(--atencao-soft);
+  --color-negativo: var(--negativo);
+  --color-negativo-suave: var(--negativo-soft);
+  --color-neutro: var(--neutro);
+  --color-neutro-suave: var(--neutro-soft);
+  --color-material: var(--material);
+  --color-material-borda: var(--material-borda);
+
+  --radius-grupo: var(--raio-grupo);
+  --radius-controle: var(--raio-controle);
+
+  /* Estilos de texto do HIG (iOS, tamanho padrão do Dynamic Type), em rem com base 16 px */
+  --text-titulo-grande: 2.125rem; /* Large Title 34 */
+  --text-titulo-grande--line-height: 1.206;
+  --text-titulo-1: 1.75rem; /* Title 1 28 */
+  --text-titulo-1--line-height: 1.214;
+  --text-titulo-2: 1.375rem; /* Title 2 22 */
+  --text-titulo-2--line-height: 1.273;
+  --text-titulo-3: 1.25rem; /* Title 3 20 */
+  --text-titulo-3--line-height: 1.25;
+  --text-manchete: 1.0625rem; /* Headline 17 semibold */
+  --text-manchete--line-height: 1.294;
+  --text-corpo: 1.0625rem; /* Body 17 */
+  --text-corpo--line-height: 1.294;
+  --text-chamada: 1rem; /* Callout 16 */
+  --text-chamada--line-height: 1.3125;
+  --text-subtitulo: 0.9375rem; /* Subhead 15 */
+  --text-subtitulo--line-height: 1.333;
+  --text-nota: 0.8125rem; /* Footnote 13 */
+  --text-nota--line-height: 1.385;
+  --text-legenda: 0.75rem; /* Caption 1 12 */
+  --text-legenda--line-height: 1.333;
+  --text-legenda-2: 0.6875rem; /* Caption 2 11 */
+  --text-legenda-2--line-height: 1.182;
+
+  --spacing-alvo: var(--alvo-minimo);
+
+  --animate-pulso: pulso 1.6s ease-in-out infinite;
+  @keyframes pulso {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--grouped-background);
+  color: var(--label);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.294;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco visível para teclado, na cor de destaque. */
+:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* Números alinhados em tabelas e valores. */
+.numeros {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Usuário pediu menos movimento: sem animações nem transições. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
