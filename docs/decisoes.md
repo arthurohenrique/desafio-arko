@@ -163,7 +163,11 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 
 **Motivo:** JSON Logic é um formato aberto, com avaliador pronto em TypeScript e Python, e cabe numa coluna de texto. A regra fica legível e testável sem código por regra.
 
-**Exemplo de `se_faltar_dado`:** na regra "FGC não é carta branca", um emissor não encontrado na base reprova (não dá para provar que é banco grande); na regra "vencimento de 2040 em diante", um CDB de liquidez diária sem vencimento não é avaliado.
+**Exemplo de `se_faltar_dado`:** na regra "FGC não é carta branca", um emissor não encontrado na base reprova (não dá para provar que é banco grande); na regra "vencimento de 2040 em diante", um CDB de liquidez diária sem vencimento não é avaliado e a regra não aparece na resposta.
+
+**Ordem de avaliação:** a falta de dado é checada antes de `aplica_se`. No JSON Logic, comparações com nulo seguem o JavaScript (`null <= 0` é verdadeiro), o que faria uma regra se aplicar por engano a um ativo sem o dado.
+
+**Vencimento só com o ano:** quando o texto traz só o ano (ex.: "CDB 2028"), o motor considera o meio do ano (30/06) e avisa na resposta. Para o Tesouro, a busca troca pela data real de vencimento.
 
 ## D-015 · FIIs pelos informes da CVM
 
@@ -223,7 +227,7 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 | FIDC | Não é vetado como estruturado | A filosofia cita o FIDC como caso em que o fundo vale mais que o ativo direto |
 | FIP e FIIM | Vetados como produto estruturado | Ilíquidos e fora da escada de liquidez |
 | Fundo de renda fixa sem rentabilidade conhecida | Reprovado | A regra "100% do CDI ou menos é reprovado" não pode ser verificada; na dúvida, reprova |
-| Fundo de ações | Não recomenda | Nenhuma regra o encaixa num objetivo; a filosofia põe ações direto na aposentadoria |
+| Fundo de ações | Não recomenda | Nenhuma regra o encaixa num objetivo; a filosofia põe ações direto na aposentadoria. As regras da escada de liquidez valem só para fundos de renda fixa e FIDC, para que um fundo de ações D+3 não caia em "objetivo com data" (renda variável nunca entra para 1 a 5 anos) |
 | FII de papel ou híbrido | Recomenda com condição | Pode entrar, desde que a carteira de FIIs fique com pelo menos 50% em tijolo |
 | Renda variável | Só aposentadoria | Nunca para objetivo de 1 a 5 anos (4.1) |
 

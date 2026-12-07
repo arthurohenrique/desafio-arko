@@ -3,13 +3,32 @@
     "id": "4.2-poupanca-rende-facil",
     "nome": "Poupança e \"rende fácil\" são proibidos",
     "secao": "4.2",
-    "classes": ["POUPANCA", "RF_BANCARIA"],
+    "classes": [
+      "POUPANCA",
+      "RF_BANCARIA"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
     "requer": [],
     "se_faltar_dado": "ignora",
-    "passa": {"and": [{"!=": [{"var": "classe"}, "POUPANCA"]}, {"!": {"var": "rende_facil"}}]},
+    "passa": {
+      "and": [
+        {
+          "!=": [
+            {
+              "var": "classe"
+            },
+            "POUPANCA"
+          ]
+        },
+        {
+          "!": {
+            "var": "rende_facil"
+          }
+        }
+      ]
+    },
     "mensagem_ok": "Não é poupança nem produto \"rende fácil\".",
     "mensagem_falha": "Poupança e produtos \"rende fácil\" de banco são proibidos pela filosofia.",
     "alternativa": "CDB de liquidez diária de banco grande ou fundo DI D+0 de instituição grande, na reserva de emergência."
@@ -18,7 +37,9 @@
     "id": "4.4-coe-estruturado",
     "nome": "COE e produto estruturado ficam de fora",
     "secao": "4.4",
-    "classes": ["COE"],
+    "classes": [
+      "COE"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
@@ -33,13 +54,26 @@
     "id": "4.3-fgc-banco-grande",
     "nome": "O FGC não é carta branca: só banco grande",
     "secao": "4.3",
-    "classes": ["RF_BANCARIA"],
+    "classes": [
+      "RF_BANCARIA"
+    ],
     "efeito": "veta",
     "prioridade": 20,
     "aplica_se": true,
-    "requer": ["emissor.segmento"],
+    "requer": [
+      "emissor.segmento"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {"in": [{"var": "emissor.segmento"}, {"var": "param.segmentos_banco_grande"}]},
+    "passa": {
+      "in": [
+        {
+          "var": "emissor.segmento"
+        },
+        {
+          "var": "param.segmentos_banco_grande"
+        }
+      ]
+    },
     "mensagem_ok": "Emissor é banco grande (segmento {emissor.segmento} do Banco Central).",
     "mensagem_falha": "O emissor não é banco grande (segmento {emissor.segmento}); o FGC não é carta branca e a taxa acima do mercado reflete o risco.",
     "alternativa": "CDB pós-fixado de banco grande ou Tesouro com o mesmo prazo."
@@ -48,13 +82,28 @@
     "id": "4.3-vencimento-2040",
     "nome": "Vencimento de 2040 em diante fica fora do varal",
     "secao": "4.3",
-    "classes": ["RF_BANCARIA", "TITULO_PUBLICO", "CREDITO_PRIVADO"],
+    "classes": [
+      "RF_BANCARIA",
+      "TITULO_PUBLICO",
+      "CREDITO_PRIVADO"
+    ],
     "efeito": "veta",
     "prioridade": 20,
     "aplica_se": true,
-    "requer": ["ano_vencimento"],
+    "requer": [
+      "ano_vencimento"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"<": [{"var": "ano_vencimento"}, {"var": "param.ano_max_varal"}]},
+    "passa": {
+      "<": [
+        {
+          "var": "ano_vencimento"
+        },
+        {
+          "var": "param.ano_max_varal"
+        }
+      ]
+    },
     "mensagem_ok": "Vence em {ano_vencimento}, antes de {param.ano_max_varal}.",
     "mensagem_falha": "Vence em {ano_vencimento}: título com vencimento de {param.ano_max_varal} em diante fica fora do varal.",
     "alternativa": "O mesmo tipo de título com vencimento antes de {param.ano_max_varal}."
@@ -63,13 +112,26 @@
     "id": "4.3-credito-privado-gigante",
     "nome": "Crédito privado só de empresa gigante",
     "secao": "4.3",
-    "classes": ["CREDITO_PRIVADO"],
+    "classes": [
+      "CREDITO_PRIVADO"
+    ],
     "efeito": "veta",
     "prioridade": 20,
     "aplica_se": true,
-    "requer": ["emissor_empresa.valor_mercado"],
+    "requer": [
+      "emissor_empresa.valor_mercado"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {">=": [{"var": "emissor_empresa.valor_mercado"}, {"var": "param.credito_privado_valor_mercado_min"}]},
+    "passa": {
+      ">=": [
+        {
+          "var": "emissor_empresa.valor_mercado"
+        },
+        {
+          "var": "param.credito_privado_valor_mercado_min"
+        }
+      ]
+    },
     "mensagem_ok": "Emissor é empresa gigante (valor de mercado acima do mínimo).",
     "mensagem_falha": "Crédito privado só de empresa gigante (\"se quebrar, leva metade do país junto\"); o emissor não atinge o valor de mercado mínimo ou não foi identificado.",
     "alternativa": "Tesouro ou CDB de banco grande com o mesmo prazo."
@@ -78,10 +140,22 @@
     "id": "4.3-pre-ipca-pelo-tesouro",
     "nome": "Prefixado e IPCA+ entram pelo Tesouro",
     "secao": "4.3",
-    "classes": ["RF_BANCARIA"],
+    "classes": [
+      "RF_BANCARIA"
+    ],
     "efeito": "condiciona",
     "prioridade": 30,
-    "aplica_se": {"in": [{"var": "indexador"}, ["IPCA", "PRE"]]},
+    "aplica_se": {
+      "in": [
+        {
+          "var": "indexador"
+        },
+        [
+          "IPCA",
+          "PRE"
+        ]
+      ]
+    },
     "requer": [],
     "se_faltar_dado": "ignora",
     "passa": false,
@@ -93,10 +167,19 @@
     "id": "4.3-pos-pelo-cdb",
     "nome": "Pós-fixado entra por CDB de banco grande",
     "secao": "4.3",
-    "classes": ["TITULO_PUBLICO"],
+    "classes": [
+      "TITULO_PUBLICO"
+    ],
     "efeito": "condiciona",
     "prioridade": 30,
-    "aplica_se": {"==": [{"var": "indexador"}, "SELIC"]},
+    "aplica_se": {
+      "==": [
+        {
+          "var": "indexador"
+        },
+        "SELIC"
+      ]
+    },
     "requer": [],
     "se_faltar_dado": "ignora",
     "passa": false,
@@ -108,13 +191,33 @@
     "id": "4.3-piso-cdi-bancario",
     "nome": "Pós-fixado bancário rende pelo menos o CDI (equivalente bruto)",
     "secao": "4.3",
-    "classes": ["RF_BANCARIA"],
+    "classes": [
+      "RF_BANCARIA"
+    ],
     "efeito": "condiciona",
     "prioridade": 40,
-    "aplica_se": {"==": [{"var": "indexador"}, "CDI"]},
-    "requer": ["taxa.equivalente_bruto_pct_cdi"],
+    "aplica_se": {
+      "==": [
+        {
+          "var": "indexador"
+        },
+        "CDI"
+      ]
+    },
+    "requer": [
+      "taxa.equivalente_bruto_pct_cdi"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {">=": [{"var": "taxa.equivalente_bruto_pct_cdi"}, {"var": "param.piso_rf_bancaria_pct_cdi"}]},
+    "passa": {
+      ">=": [
+        {
+          "var": "taxa.equivalente_bruto_pct_cdi"
+        },
+        {
+          "var": "param.piso_rf_bancaria_pct_cdi"
+        }
+      ]
+    },
     "mensagem_ok": "Rende {taxa.equivalente_bruto_pct_cdi}% do CDI em equivalente bruto.",
     "mensagem_falha": "Rende {taxa.equivalente_bruto_pct_cdi}% do CDI em equivalente bruto, abaixo de {param.piso_rf_bancaria_pct_cdi}%.",
     "alternativa": "CDB de banco grande que pague pelo menos {param.piso_rf_bancaria_pct_cdi}% do CDI."
@@ -123,11 +226,22 @@
     "id": "4.3-isento-equivalente-bruto",
     "nome": "Isentos são comparados pelo equivalente bruto",
     "secao": "4.3",
-    "classes": ["RF_BANCARIA"],
+    "classes": [
+      "RF_BANCARIA"
+    ],
     "efeito": "informa",
     "prioridade": 50,
-    "aplica_se": {"==": [{"var": "isento_ir"}, true]},
-    "requer": ["taxa.equivalente_bruto_pct_cdi"],
+    "aplica_se": {
+      "==": [
+        {
+          "var": "isento_ir"
+        },
+        true
+      ]
+    },
+    "requer": [
+      "taxa.equivalente_bruto_pct_cdi"
+    ],
     "se_faltar_dado": "ignora",
     "passa": true,
     "mensagem_ok": "Isento de IR: {taxa.pct_cdi}% do CDI equivale a {taxa.equivalente_bruto_pct_cdi}% do CDI de um CDB tributado no mesmo prazo.",
@@ -138,11 +252,24 @@
     "id": "4.2-liquidez-diaria-so-reserva",
     "nome": "Liquidez diária serve à reserva; rentabilidade só desempata",
     "secao": "4.2",
-    "classes": ["RF_BANCARIA"],
+    "classes": [
+      "RF_BANCARIA"
+    ],
     "efeito": "condiciona",
     "prioridade": 40,
-    "aplica_se": {"<=": [{"var": "liquidez_dias"}, {"var": "param.liquidez_reserva_max_dias"}]},
-    "requer": ["liquidez_dias"],
+    "aplica_se": {
+      "<=": [
+        {
+          "var": "liquidez_dias"
+        },
+        {
+          "var": "param.liquidez_reserva_max_dias"
+        }
+      ]
+    },
+    "requer": [
+      "liquidez_dias"
+    ],
     "se_faltar_dado": "ignora",
     "passa": false,
     "mensagem_ok": "",
@@ -153,13 +280,28 @@
     "id": "4.4-sem-multimercado",
     "nome": "Multimercado fica de fora",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
-    "requer": ["fundo.classificacao"],
+    "requer": [
+      "fundo.classificacao"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"!": {"in": [{"var": "fundo.classificacao"}, {"var": "param.fundo_classificacoes_excluidas"}]}},
+    "passa": {
+      "!": {
+        "in": [
+          {
+            "var": "fundo.classificacao"
+          },
+          {
+            "var": "param.fundo_classificacoes_excluidas"
+          }
+        ]
+      }
+    },
     "mensagem_ok": "Classificação {fundo.classificacao}.",
     "mensagem_falha": "Fundo {fundo.classificacao}: multimercado fica de fora da filosofia.",
     "alternativa": "Renda fixa direta: CDB de banco grande ou Tesouro."
@@ -168,13 +310,22 @@
     "id": "4.4-sem-fundo-de-fundos",
     "nome": "Fundo de fundos fica de fora",
     "secao": "4.4",
-    "classes": ["FUNDO", "FII"],
+    "classes": [
+      "FUNDO",
+      "FII"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
-    "requer": ["fundo_de_fundos"],
+    "requer": [
+      "fundo_de_fundos"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"!": {"var": "fundo_de_fundos"}},
+    "passa": {
+      "!": {
+        "var": "fundo_de_fundos"
+      }
+    },
     "mensagem_ok": "Investe direto nos ativos, não em cotas de outros fundos.",
     "mensagem_falha": "É fundo de fundos, que fica de fora da filosofia.",
     "alternativa": "Um fundo que invista direto nos ativos, ou o próprio ativo."
@@ -183,13 +334,28 @@
     "id": "4.4-sem-estruturado",
     "nome": "Produto estruturado fica de fora",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
-    "requer": ["fundo.tipo"],
+    "requer": [
+      "fundo.tipo"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"!": {"in": [{"var": "fundo.tipo"}, {"var": "param.fundo_tipos_excluidos"}]}},
+    "passa": {
+      "!": {
+        "in": [
+          {
+            "var": "fundo.tipo"
+          },
+          {
+            "var": "param.fundo_tipos_excluidos"
+          }
+        ]
+      }
+    },
     "mensagem_ok": "Tipo {fundo.tipo}.",
     "mensagem_falha": "Fundo do tipo {fundo.tipo}, tratado como produto estruturado, fica de fora.",
     "alternativa": "Renda fixa direta: CDB de banco grande ou Tesouro."
@@ -198,13 +364,26 @@
     "id": "4.4-historico-longo",
     "nome": "Só fundos com histórico longo",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "veta",
     "prioridade": 20,
     "aplica_se": true,
-    "requer": ["fundo.anos_historico"],
+    "requer": [
+      "fundo.anos_historico"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {">=": [{"var": "fundo.anos_historico"}, {"var": "param.anos_historico_min_fundo"}]},
+    "passa": {
+      ">=": [
+        {
+          "var": "fundo.anos_historico"
+        },
+        {
+          "var": "param.anos_historico_min_fundo"
+        }
+      ]
+    },
     "mensagem_ok": "Existe há {fundo.anos_historico} anos.",
     "mensagem_falha": "Existe há {fundo.anos_historico} anos; a filosofia exige pelo menos {param.anos_historico_min_fundo}.",
     "alternativa": "Fundo da mesma categoria com pelo menos {param.anos_historico_min_fundo} anos de histórico."
@@ -213,13 +392,33 @@
     "id": "4.4-rf-acima-do-cdi",
     "nome": "Fundo de renda fixa com 100% do CDI ou menos é reprovado",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "veta",
     "prioridade": 20,
-    "aplica_se": {"==": [{"var": "fundo.classificacao"}, "Renda Fixa"]},
-    "requer": ["fundo.pct_cdi"],
+    "aplica_se": {
+      "==": [
+        {
+          "var": "fundo.classificacao"
+        },
+        "Renda Fixa"
+      ]
+    },
+    "requer": [
+      "fundo.pct_cdi"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {">": [{"var": "fundo.pct_cdi"}, {"var": "param.piso_fundo_rf_pct_cdi"}]},
+    "passa": {
+      ">": [
+        {
+          "var": "fundo.pct_cdi"
+        },
+        {
+          "var": "param.piso_fundo_rf_pct_cdi"
+        }
+      ]
+    },
     "mensagem_ok": "Entregou {fundo.pct_cdi}% do CDI em {fundo.janela_pct_cdi_meses} meses.",
     "mensagem_falha": "Entregou {fundo.pct_cdi}% do CDI em {fundo.janela_pct_cdi_meses} meses; fundo de renda fixa com {param.piso_fundo_rf_pct_cdi}% do CDI ou menos é reprovado.",
     "alternativa": "CDB de banco grande que pague mais que o CDI, ou um fundo de renda fixa que tenha superado o CDI."
@@ -228,14 +427,41 @@
     "id": "4.4-prefere-direto",
     "nome": "Do médio prazo em diante, renda fixa direta é melhor que fundo",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "condiciona",
     "prioridade": 40,
-    "aplica_se": {"and": [
-      {"==": [{"var": "fundo.classificacao"}, "Renda Fixa"]},
-      {"!=": [{"var": "fundo.tipo"}, "FIDC"]},
-      {">": [{"var": "fundo.dias_resgate"}, {"var": "param.liquidez_reserva_max_dias"}]}
-    ]},
+    "aplica_se": {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "fundo.classificacao"
+            },
+            "Renda Fixa"
+          ]
+        },
+        {
+          "!=": [
+            {
+              "var": "fundo.tipo"
+            },
+            "FIDC"
+          ]
+        },
+        {
+          ">": [
+            {
+              "var": "fundo.dias_resgate"
+            },
+            {
+              "var": "param.liquidez_reserva_max_dias"
+            }
+          ]
+        }
+      ]
+    },
     "requer": [],
     "se_faltar_dado": "ignora",
     "passa": false,
@@ -247,10 +473,19 @@
     "id": "4.4-fidc-acesso",
     "nome": "Fundo é a via para ativo que pessoa física não compra direto",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "informa",
     "prioridade": 50,
-    "aplica_se": {"==": [{"var": "fundo.tipo"}, "FIDC"]},
+    "aplica_se": {
+      "==": [
+        {
+          "var": "fundo.tipo"
+        },
+        "FIDC"
+      ]
+    },
     "requer": [],
     "se_faltar_dado": "ignora",
     "passa": true,
@@ -262,13 +497,28 @@
     "id": "4.5-tipo-permitido",
     "nome": "FII de desenvolvimento, agro e fundo de fundos ficam de fora",
     "secao": "4.5",
-    "classes": ["FII"],
+    "classes": [
+      "FII"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
-    "requer": ["fii.tipo"],
+    "requer": [
+      "fii.tipo"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {"!": {"in": [{"var": "fii.tipo"}, {"var": "param.fii_tipos_excluidos"}]}},
+    "passa": {
+      "!": {
+        "in": [
+          {
+            "var": "fii.tipo"
+          },
+          {
+            "var": "param.fii_tipos_excluidos"
+          }
+        ]
+      }
+    },
     "mensagem_ok": "FII de {fii.tipo_descricao}.",
     "mensagem_falha": "FII de {fii.tipo_descricao}: esse tipo fica de fora da filosofia.",
     "alternativa": "FII de tijolo com vários imóveis, vários inquilinos e várias regiões."
@@ -277,13 +527,33 @@
     "id": "4.5-inquilino-unico",
     "nome": "FII de inquilino único fica de fora",
     "secao": "4.5",
-    "classes": ["FII"],
+    "classes": [
+      "FII"
+    ],
     "efeito": "veta",
     "prioridade": 20,
-    "aplica_se": {"==": [{"var": "fii.tipo"}, "TIJOLO"]},
-    "requer": ["fii.pct_maior_inquilino"],
+    "aplica_se": {
+      "==": [
+        {
+          "var": "fii.tipo"
+        },
+        "TIJOLO"
+      ]
+    },
+    "requer": [
+      "fii.pct_maior_inquilino"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"<": [{"var": "fii.pct_maior_inquilino"}, {"var": "param.fii_pct_inquilino_unico"}]},
+    "passa": {
+      "<": [
+        {
+          "var": "fii.pct_maior_inquilino"
+        },
+        {
+          "var": "param.fii_pct_inquilino_unico"
+        }
+      ]
+    },
     "mensagem_ok": "O maior inquilino responde por {fii.pct_maior_inquilino_fmt} da receita.",
     "mensagem_falha": "Um inquilino responde por {fii.pct_maior_inquilino_fmt} da receita: na prática, fundo de inquilino único.",
     "alternativa": "FII de tijolo com vários imóveis, vários inquilinos e várias regiões."
@@ -292,20 +562,70 @@
     "id": "4.5-multi-multi-multi",
     "nome": "Multi-multi-multi: vários imóveis, inquilinos e regiões",
     "secao": "4.5",
-    "classes": ["FII"],
+    "classes": [
+      "FII"
+    ],
     "efeito": "veta",
     "prioridade": 20,
-    "aplica_se": {"==": [{"var": "fii.tipo"}, "TIJOLO"]},
-    "requer": ["fii.n_imoveis", "fii.n_ufs"],
+    "aplica_se": {
+      "==": [
+        {
+          "var": "fii.tipo"
+        },
+        "TIJOLO"
+      ]
+    },
+    "requer": [
+      "fii.n_imoveis",
+      "fii.n_ufs"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {"and": [
-      {">=": [{"var": "fii.n_imoveis"}, {"var": "param.fii_min_imoveis"}]},
-      {">=": [{"var": "fii.n_ufs"}, {"var": "param.fii_min_ufs"}]},
-      {"or": [
-        {"==": [{"var": "fii.pct_maior_inquilino"}, null]},
-        {"<=": [{"var": "fii.pct_maior_inquilino"}, {"var": "param.fii_pct_max_inquilino_multi"}]}
-      ]}
-    ]},
+    "passa": {
+      "and": [
+        {
+          ">=": [
+            {
+              "var": "fii.n_imoveis"
+            },
+            {
+              "var": "param.fii_min_imoveis"
+            }
+          ]
+        },
+        {
+          ">=": [
+            {
+              "var": "fii.n_ufs"
+            },
+            {
+              "var": "param.fii_min_ufs"
+            }
+          ]
+        },
+        {
+          "or": [
+            {
+              "==": [
+                {
+                  "var": "fii.pct_maior_inquilino"
+                },
+                null
+              ]
+            },
+            {
+              "<=": [
+                {
+                  "var": "fii.pct_maior_inquilino"
+                },
+                {
+                  "var": "param.fii_pct_max_inquilino_multi"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "{fii.n_imoveis} imóveis em {fii.n_ufs} estados, sem inquilino dominante.",
     "mensagem_falha": "{fii.n_imoveis} imóveis em {fii.n_ufs} estados: não atende ao multi-multi-multi (mínimo de {param.fii_min_imoveis} imóveis, {param.fii_min_ufs} estados e nenhum inquilino acima de {param.fii_pct_max_inquilino_multi_fmt} da receita).",
     "alternativa": "FII de tijolo com vários imóveis, vários inquilinos e várias regiões."
@@ -314,10 +634,22 @@
     "id": "4.5-minimo-tijolo",
     "nome": "A carteira nunca tem menos de 50% em tijolo",
     "secao": "4.5",
-    "classes": ["FII"],
+    "classes": [
+      "FII"
+    ],
     "efeito": "condiciona",
     "prioridade": 30,
-    "aplica_se": {"in": [{"var": "fii.tipo"}, ["PAPEL", "HIBRIDO"]]},
+    "aplica_se": {
+      "in": [
+        {
+          "var": "fii.tipo"
+        },
+        [
+          "PAPEL",
+          "HIBRIDO"
+        ]
+      ]
+    },
     "requer": [],
     "se_faltar_dado": "ignora",
     "passa": false,
@@ -329,11 +661,15 @@
     "id": "4.5-renda-acima-de-valorizacao",
     "nome": "A renda vale mais que a valorização da cota",
     "secao": "4.5",
-    "classes": ["FII"],
+    "classes": [
+      "FII"
+    ],
     "efeito": "informa",
     "prioridade": 50,
     "aplica_se": true,
-    "requer": ["dy_12m"],
+    "requer": [
+      "dy_12m"
+    ],
     "se_faltar_dado": "ignora",
     "passa": true,
     "mensagem_ok": "Dividend yield de 12 meses: {dy_12m_fmt}.",
@@ -344,13 +680,39 @@
     "id": "4.6-qualidade-do-ativo",
     "nome": "Ações: qualidade do ativo (filtro 1)",
     "secao": "4.6",
-    "classes": ["ACAO"],
+    "classes": [
+      "ACAO"
+    ],
     "efeito": "veta",
     "prioridade": 10,
     "aplica_se": true,
-    "requer": ["acao.lucro_positivo", "acao.roe"],
+    "requer": [
+      "acao.lucro_positivo",
+      "acao.roe"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {"and": [{"==": [{"var": "acao.lucro_positivo"}, true]}, {">=": [{"var": "acao.roe"}, {"var": "param.acao_roe_min"}]}]},
+    "passa": {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "acao.lucro_positivo"
+            },
+            true
+          ]
+        },
+        {
+          ">=": [
+            {
+              "var": "acao.roe"
+            },
+            {
+              "var": "param.acao_roe_min"
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "Empresa lucrativa nos últimos exercícios, com ROE de {acao.roe_fmt}.",
     "mensagem_falha": "Não passa no primeiro filtro (qualidade do ativo): lucro nos últimos exercícios e ROE de pelo menos {param.acao_roe_min_fmt} (ROE: {acao.roe_fmt}). Preço bom não conserta ativo ruim.",
     "alternativa": "Ação de empresa lucrativa e com retorno sobre o patrimônio de pelo menos {param.acao_roe_min_fmt}."
@@ -359,13 +721,26 @@
     "id": "4.6-qualidade-da-gestao",
     "nome": "Ações: qualidade da gestão (filtro 2)",
     "secao": "4.6",
-    "classes": ["ACAO"],
+    "classes": [
+      "ACAO"
+    ],
     "efeito": "condiciona",
     "prioridade": 20,
     "aplica_se": true,
-    "requer": ["acao.segmento_listagem"],
+    "requer": [
+      "acao.segmento_listagem"
+    ],
     "se_faltar_dado": "reprova",
-    "passa": {"in": [{"var": "acao.segmento_listagem"}, {"var": "param.acao_segmentos_gestao"}]},
+    "passa": {
+      "in": [
+        {
+          "var": "acao.segmento_listagem"
+        },
+        {
+          "var": "param.acao_segmentos_gestao"
+        }
+      ]
+    },
     "mensagem_ok": "Listada no {acao.segmento_listagem}, com regras de governança mais rígidas.",
     "mensagem_falha": "Listada no segmento {acao.segmento_listagem}; a casa dá preferência a empresas do Novo Mercado ou do Nível 2.",
     "alternativa": ""
@@ -374,13 +749,38 @@
     "id": "4.6-preco-pago",
     "nome": "Ações: preço pago (filtro 3)",
     "secao": "4.6",
-    "classes": ["ACAO"],
+    "classes": [
+      "ACAO"
+    ],
     "efeito": "condiciona",
     "prioridade": 30,
     "aplica_se": true,
-    "requer": ["acao.p_l"],
+    "requer": [
+      "acao.p_l"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"and": [{">": [{"var": "acao.p_l"}, 0]}, {"<=": [{"var": "acao.p_l"}, {"var": "param.acao_pl_max"}]}]},
+    "passa": {
+      "and": [
+        {
+          ">": [
+            {
+              "var": "acao.p_l"
+            },
+            0
+          ]
+        },
+        {
+          "<=": [
+            {
+              "var": "acao.p_l"
+            },
+            {
+              "var": "param.acao_pl_max"
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "Preço/lucro de {acao.p_l_fmt}, dentro do limite de {param.acao_pl_max}.",
     "mensagem_falha": "Preço/lucro de {acao.p_l_fmt}, acima do limite de {param.acao_pl_max}: o ativo pode ser bom, mas o preço está alto.",
     "alternativa": ""
@@ -389,7 +789,9 @@
     "id": "4.6-longo-prazo",
     "nome": "Ação é fração de empresa real: comprar e acompanhar, sem giro",
     "secao": "4.6",
-    "classes": ["ACAO"],
+    "classes": [
+      "ACAO"
+    ],
     "efeito": "informa",
     "prioridade": 50,
     "aplica_se": true,
@@ -404,7 +806,10 @@
     "id": "4.1-rv-fora-do-curto-prazo",
     "nome": "Renda variável nunca entra para objetivo de 1 a 5 anos",
     "secao": "4.1",
-    "classes": ["FII", "ACAO"],
+    "classes": [
+      "FII",
+      "ACAO"
+    ],
     "efeito": "informa",
     "prioridade": 50,
     "aplica_se": true,
@@ -419,18 +824,50 @@
     "id": "obj-reserva-cdb",
     "nome": "Reserva: CDB de liquidez diária de banco grande",
     "secao": "4.2",
-    "classes": ["RF_BANCARIA"],
+    "classes": [
+      "RF_BANCARIA"
+    ],
     "efeito": "objetivo",
     "objetivo": "RESERVA",
     "prioridade": 60,
     "aplica_se": true,
-    "requer": ["liquidez_dias", "emissor.segmento"],
+    "requer": [
+      "liquidez_dias",
+      "emissor.segmento"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"and": [
-      {"<=": [{"var": "liquidez_dias"}, {"var": "param.liquidez_reserva_max_dias"}]},
-      {"==": [{"var": "indexador"}, "CDI"]},
-      {"in": [{"var": "emissor.segmento"}, {"var": "param.segmentos_banco_grande"}]}
-    ]},
+    "passa": {
+      "and": [
+        {
+          "<=": [
+            {
+              "var": "liquidez_dias"
+            },
+            {
+              "var": "param.liquidez_reserva_max_dias"
+            }
+          ]
+        },
+        {
+          "==": [
+            {
+              "var": "indexador"
+            },
+            "CDI"
+          ]
+        },
+        {
+          "in": [
+            {
+              "var": "emissor.segmento"
+            },
+            {
+              "var": "param.segmentos_banco_grande"
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "Liquidez diária, pós-fixado e banco grande: atende à reserva de emergência.",
     "mensagem_falha": "",
     "alternativa": ""
@@ -439,18 +876,50 @@
     "id": "obj-reserva-fundo-di",
     "nome": "Reserva: fundo DI D+0 de instituição grande",
     "secao": "4.2",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "objetivo",
     "objetivo": "RESERVA",
     "prioridade": 60,
     "aplica_se": true,
-    "requer": ["fundo.dias_resgate", "fundo.administrador_segmento"],
+    "requer": [
+      "fundo.dias_resgate",
+      "fundo.administrador_segmento"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"and": [
-      {"==": [{"var": "fundo.classificacao"}, "Renda Fixa"]},
-      {"<=": [{"var": "fundo.dias_resgate"}, {"var": "param.liquidez_reserva_max_dias"}]},
-      {"in": [{"var": "fundo.administrador_segmento"}, {"var": "param.segmentos_banco_grande"}]}
-    ]},
+    "passa": {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "fundo.classificacao"
+            },
+            "Renda Fixa"
+          ]
+        },
+        {
+          "<=": [
+            {
+              "var": "fundo.dias_resgate"
+            },
+            {
+              "var": "param.liquidez_reserva_max_dias"
+            }
+          ]
+        },
+        {
+          "in": [
+            {
+              "var": "fundo.administrador_segmento"
+            },
+            {
+              "var": "param.segmentos_banco_grande"
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "Renda fixa com resgate D+0, administrado por instituição grande: atende à reserva de emergência.",
     "mensagem_falha": "",
     "alternativa": ""
@@ -459,14 +928,28 @@
     "id": "obj-data-renda-fixa",
     "nome": "Objetivo com data: renda fixa com vencimento em até 2 anos",
     "secao": "4.1",
-    "classes": ["RF_BANCARIA", "TITULO_PUBLICO"],
+    "classes": [
+      "RF_BANCARIA",
+      "TITULO_PUBLICO"
+    ],
     "efeito": "objetivo",
     "objetivo": "OBJETIVO_DATA",
     "prioridade": 60,
     "aplica_se": true,
-    "requer": ["prazo_anos"],
+    "requer": [
+      "prazo_anos"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"<": [{"var": "prazo_anos"}, {"var": "param.prazo_min_varal_anos"}]},
+    "passa": {
+      "<": [
+        {
+          "var": "prazo_anos"
+        },
+        {
+          "var": "param.prazo_min_varal_anos"
+        }
+      ]
+    },
     "mensagem_ok": "Vence em menos de {param.prazo_min_varal_anos} anos: serve a um objetivo com data.",
     "mensagem_falha": "",
     "alternativa": ""
@@ -475,17 +958,60 @@
     "id": "obj-data-fundo",
     "nome": "Objetivo com data: fundo com resgate em poucos dias",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "objetivo",
     "objetivo": "OBJETIVO_DATA",
     "prioridade": 60,
-    "aplica_se": true,
-    "requer": ["fundo.dias_resgate"],
+    "aplica_se": {
+      "or": [
+        {
+          "==": [
+            {
+              "var": "fundo.classificacao"
+            },
+            "Renda Fixa"
+          ]
+        },
+        {
+          "==": [
+            {
+              "var": "fundo.tipo"
+            },
+            "FIDC"
+          ]
+        }
+      ]
+    },
+    "requer": [
+      "fundo.dias_resgate"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"and": [
-      {">": [{"var": "fundo.dias_resgate"}, {"var": "param.liquidez_reserva_max_dias"}]},
-      {"<=": [{"var": "fundo.dias_resgate"}, {"var": "param.dias_resgate_objetivo_data_max"}]}
-    ]},
+    "passa": {
+      "and": [
+        {
+          ">": [
+            {
+              "var": "fundo.dias_resgate"
+            },
+            {
+              "var": "param.liquidez_reserva_max_dias"
+            }
+          ]
+        },
+        {
+          "<=": [
+            {
+              "var": "fundo.dias_resgate"
+            },
+            {
+              "var": "param.dias_resgate_objetivo_data_max"
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "Resgate em D+{fundo.dias_resgate}: na escada de liquidez, serve a um objetivo com data.",
     "mensagem_falha": "",
     "alternativa": ""
@@ -494,17 +1020,44 @@
     "id": "obj-varal",
     "nome": "Varal de vencimentos: de 2 anos até antes de 2040",
     "secao": "4.3",
-    "classes": ["RF_BANCARIA", "TITULO_PUBLICO", "CREDITO_PRIVADO"],
+    "classes": [
+      "RF_BANCARIA",
+      "TITULO_PUBLICO",
+      "CREDITO_PRIVADO"
+    ],
     "efeito": "objetivo",
     "objetivo": "VARAL",
     "prioridade": 60,
     "aplica_se": true,
-    "requer": ["prazo_anos", "ano_vencimento"],
+    "requer": [
+      "prazo_anos",
+      "ano_vencimento"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {"and": [
-      {">=": [{"var": "prazo_anos"}, {"var": "param.prazo_min_varal_anos"}]},
-      {"<": [{"var": "ano_vencimento"}, {"var": "param.ano_max_varal"}]}
-    ]},
+    "passa": {
+      "and": [
+        {
+          ">=": [
+            {
+              "var": "prazo_anos"
+            },
+            {
+              "var": "param.prazo_min_varal_anos"
+            }
+          ]
+        },
+        {
+          "<": [
+            {
+              "var": "ano_vencimento"
+            },
+            {
+              "var": "param.ano_max_varal"
+            }
+          ]
+        }
+      ]
+    },
     "mensagem_ok": "Vence em {ano_vencimento}: entra no varal de vencimentos, levado até o vencimento.",
     "mensagem_falha": "",
     "alternativa": ""
@@ -513,14 +1066,46 @@
     "id": "obj-fundo-longo-prazo",
     "nome": "Prazos de 2 anos ou mais: fundo com resgate de D+30 ou mais",
     "secao": "4.4",
-    "classes": ["FUNDO"],
+    "classes": [
+      "FUNDO"
+    ],
     "efeito": "objetivo",
     "objetivo": "VARAL",
     "prioridade": 60,
-    "aplica_se": true,
-    "requer": ["fundo.dias_resgate"],
+    "aplica_se": {
+      "or": [
+        {
+          "==": [
+            {
+              "var": "fundo.classificacao"
+            },
+            "Renda Fixa"
+          ]
+        },
+        {
+          "==": [
+            {
+              "var": "fundo.tipo"
+            },
+            "FIDC"
+          ]
+        }
+      ]
+    },
+    "requer": [
+      "fundo.dias_resgate"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": {">=": [{"var": "fundo.dias_resgate"}, {"var": "param.dias_resgate_longo_min"}]},
+    "passa": {
+      ">=": [
+        {
+          "var": "fundo.dias_resgate"
+        },
+        {
+          "var": "param.dias_resgate_longo_min"
+        }
+      ]
+    },
     "mensagem_ok": "Resgate em D+{fundo.dias_resgate}: na escada de liquidez, serve a prazos de 2 anos ou mais.",
     "mensagem_falha": "",
     "alternativa": ""
@@ -529,7 +1114,9 @@
     "id": "obj-aposentadoria-fii",
     "nome": "Aposentadoria: fundos imobiliários (renda passiva)",
     "secao": "4.1",
-    "classes": ["FII"],
+    "classes": [
+      "FII"
+    ],
     "efeito": "objetivo",
     "objetivo": "APOSENTADORIA",
     "prioridade": 60,
@@ -545,7 +1132,9 @@
     "id": "obj-aposentadoria-acao",
     "nome": "Aposentadoria: ações, depois dos FIIs",
     "secao": "4.1",
-    "classes": ["ACAO"],
+    "classes": [
+      "ACAO"
+    ],
     "efeito": "objetivo",
     "objetivo": "APOSENTADORIA",
     "prioridade": 60,

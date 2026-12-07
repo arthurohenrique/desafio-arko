@@ -2,18 +2,19 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 2 concluída: o ETL carrega no Databricks benchmarks, Tesouro, bancos, fundos, FIIs, ações, cotações e as regras da filosofia. A análise de ativos (motor de regras e aplicação) ainda não está implementada.
+> **Status:** Fase 3 concluída: o ETL carrega tudo no Databricks e o motor de regras (com testes) decide o veredito. Falta ligar o motor aos dados e à tela (Fases 4 a 6).
 
 ## Estrutura do repositório
 
 ```
 /web          Aplicação Next.js (interface e rotas de servidor)
+  /lib/engine Motor de regras: parser, características, avaliador (sem I/O) e testes
 /etl          ETL no Databricks
   executar.py     Roda o ETL completo com um comando
   coleta.py       Baixa as fontes e envia para o Volume (roda fora do Databricks)
   databricks.yml  Asset Bundle: notebooks e Job
   /notebooks  Notebooks PySpark (config → bronze → silver → gold → qualidade)
-  /seeds      Arquivos curados versionados (séries, tipos de título; depois regras e FIIs)
+  /seeds      Arquivos curados versionados: regras, parâmetros, objetivos, apelidos de bancos, referências
   /sql        Infraestrutura do Unity Catalog (catálogo, schemas, Volume)
 /docs         Registro de decisões e diagramas
 ```
@@ -36,7 +37,7 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 | 0 | Setup: repositório, app base, teste de acesso às fontes no Databricks | concluída |
 | 1 | Databricks: catálogo, camadas, SGS e Tesouro, checagens de qualidade | concluída |
 | 2 | Databricks: emissores, fundos da CVM, ações e FIIs, regras e parâmetros | concluída |
-| 3 | Motor de regras em TypeScript, com testes | pendente |
+| 3 | Motor de regras em TypeScript, com testes | concluída |
 | 4 | Backend Next.js lendo do Databricks | pendente |
 | 5 | Design system baseado no Apple HIG | pendente |
 | 6 | Telas: análise, auditoria, regras, dados | pendente |
@@ -52,6 +53,15 @@ cd web
 pnpm install
 cp .env.example .env.local   # preencha as variáveis
 pnpm dev
+```
+
+Testes do motor de regras (não precisam do Databricks: leem as regras dos seeds):
+
+```bash
+cd web
+pnpm test        # Vitest
+pnpm typecheck
+pnpm lint
 ```
 
 ### ETL do zero
@@ -135,6 +145,55 @@ Rentabilidade entre duas datas: `índice(fim) / índice(início) - 1`, onde o í
 
 As checagens de qualidade e a regra que decide quando o Job falha estão em [D-012](docs/decisoes.md#d-012--severidade-das-checagens-de-qualidade).
 
+## Como uma regra é avaliada
+
+O veredito sai só das regras de `config.regras` aplicadas às características do ativo. O código do motor ([web/lib/engine](web/lib/engine)) não conhece nenhum ativo: um teste ([sem-if-por-ativo.test.ts](web/lib/engine/__tests__/sem-if-por-ativo.test.ts)) falha se aparecer um ticker ou nome de banco, fundo ou empresa no código.
+
+**1. Interpretar o texto** ([parser.ts](web/lib/engine/parser.ts)). Regex e um vocabulário de *tipos* de produto (CDB, LCI, Tesouro, fundo, COE...), sem LLM. O parser extrai:
+- indexador e taxa (`110% CDI`, `IPCA + 6%`, `13% a.a.`);
+- liquidez (`liquidez diária`, `D+30`);
+- vencimento ou prazo (`2028`, `01/2029`, `3 anos`);
+- ticker e CNPJ;
+- o que sobra como nome candidato do emissor ou do fundo.
+
+**2. Buscar os dados** (Fase 4). Com o ticker, o CNPJ ou o nome candidato, a aplicação consulta o gold no Databricks: segmento do banco, dados do fundo, do FII ou da ação, vencimento real do título.
+
+**3. Montar as características** ([caracteristicas.ts](web/lib/engine/caracteristicas.ts)). Junta o texto e os dados nas variáveis que as regras usam: `emissor.segmento`, `prazo_anos`, `taxa.equivalente_bruto_pct_cdi`, `fundo.dias_resgate`, `fii.n_ufs`, `acao.roe` etc. Isentos de IR ganham o equivalente bruto pela tabela regressiva de `config.parametros`.
+
+**4. Avaliar as regras** ([avaliador.ts](web/lib/engine/avaliador.ts)). Para cada regra cuja lista `classes` inclui a classe do ativo:
+   1. Falta uma característica de `requer`? Com `se_faltar_dado = reprova`, a regra é violada (na dúvida, reprova); com `ignora`, ela fica de fora.
+   2. `aplica_se` (JSON Logic) é falso? A regra não se aplica.
+   3. Senão, `passa` (JSON Logic) decide: atende ou viola.
+
+**5. Decidir o veredito:**
+
+| Situação | Veredito |
+| --- | --- |
+| Alguma regra `veta` violada | **Não recomenda**, com as alternativas das regras violadas |
+| Nenhuma regra `objetivo` atendida | **Não recomenda**: o ativo não serve a nenhum objetivo |
+| Alguma regra `condiciona` violada | **Recomenda com condição** |
+| Senão | **Recomenda** |
+
+O objetivo é o primeiro na ordem de alocação (`config.objetivos`) entre as regras `objetivo` atendidas. A resposta lista todas as regras avaliadas, com nome, seção da filosofia, resultado e a mensagem já preenchida com os valores do ativo.
+
+**Exemplo: `CDB Banco Itaú 100% CDI liquidez diária`**
+
+| Passo | Resultado |
+| --- | --- |
+| Texto | `RF_BANCARIA`, CDB, CDI, 100% do CDI, liquidez 0 dias, emissor candidato "itau" |
+| Busca | apelido "itau" → Itaú Unibanco, segmento **S1** |
+| `4.2 Poupança e "rende fácil" são proibidos` (veta) | atende |
+| `4.3 O FGC não é carta branca` (veta): `emissor.segmento in param.segmentos_banco_grande` | S1 ∈ [S1, S2] → **atende** |
+| `4.3 Pós-fixado rende pelo menos o CDI` (condiciona): `equivalente_bruto >= 100` | 100 ≥ 100 → atende |
+| `4.2 Liquidez diária serve à reserva` (condiciona) | **viola**: vira a condição |
+| `Reserva: CDB de liquidez diária de banco grande` (objetivo) | **atende** → objetivo Reserva de emergência |
+| Veredito | **Recomenda com condição: reserva de emergência** |
+
+Os testes ([web/lib/engine/__tests__](web/lib/engine/__tests__)) cobrem:
+- os quatro exemplos do enunciado;
+- mais de 40 ativos com nomes inventados, de todas as classes;
+- uma propriedade: 60 CDBs aleatórios seguem só o segmento do banco.
+
 ## Decisões
 
 As decisões tomadas onde o enunciado não define estão em [docs/decisoes.md](docs/decisoes.md).
@@ -144,5 +203,4 @@ As decisões tomadas onde o enunciado não define estão em [docs/decisoes.md](d
 O enunciado pede estas seções no README final. Cada uma é preenchida na fase indicada.
 
 - **Arquitetura:** Fase 4.
-- **Como uma regra é avaliada:** Fase 3 (o formato das regras já está em [D-014](docs/decisoes.md#d-014--regras-como-dado-formato)).
 - **O que ficou de fora:** Fase 8.
