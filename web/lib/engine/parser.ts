@@ -200,12 +200,20 @@ export function interpretar(texto: string, hoje: string): Interpretacao {
     .replace(/\bd\s*\+\s*\d+\b/g, " ")
     .replace(/\d+([.,]\d+)?\s*%?/g, " ")
     .replace(/[%+()\-–:]/g, " ");
-  const palavras = resto.split(/\s+/).filter((p) => p && !PALAVRAS_GENERICAS.has(p.replace(/\./g, "")));
+  const todas = resto.split(/\s+/).filter(Boolean);
+  const palavras = todas.filter((p) => !PALAVRAS_GENERICAS.has(p.replace(/\./g, "")));
   const nomesCandidatos: string[] = [];
   if (palavras.length) {
     nomesCandidatos.push(palavras.join(" "));
     if (palavras.length > 1) nomesCandidatos.push(palavras[0]);
   }
+  // O texto inteiro do nome (com "banco", "do"...) também é candidato: casa apelidos como "banco do brasil".
+  const nomeCompleto = todas
+    .filter((p) => !/^(liquidez|diaria|vencimento|venc|vence|ate|em|para|anos?|meses|dias|isento|ir)$/.test(p))
+    .join(" ")
+    .replace(/[^a-z0-9 ]/g, "")
+    .trim();
+  if (nomeCompleto && !nomesCandidatos.includes(nomeCompleto)) nomesCandidatos.push(nomeCompleto);
 
   return {
     textoOriginal: texto,

@@ -15,6 +15,12 @@ describe("parser de texto livre", () => {
     expect(i.nomesCandidatos[0]).toBe("inter");
   });
 
+  it("o nome completo do emissor também é candidato (para apelidos com mais de uma palavra)", () => {
+    const i = interpretar("LCA Banco do Brasil 92% CDI 2028", HOJE);
+    expect(i.nomesCandidatos).toContain("banco do brasil");
+    expect(i.nomesCandidatos[0]).toBe("brasil");
+  });
+
   it("LCI isenta com prazo em anos", () => {
     const i = interpretar("LCI 90% do CDI 3 anos", HOJE);
     expect(i.isentoIr).toBe(true);

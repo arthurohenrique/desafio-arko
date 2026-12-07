@@ -2,7 +2,49 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 3 concluída: o ETL carrega tudo no Databricks e o motor de regras (com testes) decide o veredito. Falta ligar o motor aos dados e à tela (Fases 4 a 6).
+> **Status:** Fase 4 concluída: a rota `POST /api/analisar` lê o Databricks, aplica as regras e devolve veredito, fundamentos, gráfico e DY. Faltam as telas (Fases 5 e 6) e o deploy.
+
+## Arquitetura
+
+```
+                Navegador
+                    │  POST /api/analisar { "texto": "CDB Banco Inter 110% CDI liquidez diária" }
+                    ▼
+┌─────────────────────────── Next.js na Vercel (servidor) ───────────────────────────┐
+│ 1. parser (lib/engine)     texto → tipo, taxa, indexador, vencimento, ticker, nome │
+│ 2. resolvedor (lib/dados)  consulta o gold do ativo ─────────────┐                 │
+│    + config.regras/parametros/objetivos (60 s em memória) ───────┤                 │
+│ 3. motor de regras         características + regras → veredito   │ SQL Statement   │
+│ 4. apresentação            fundamentos, gráfico, DY ─────────────┤ API (consultas  │
+│ 5. auditoria               texto, veredito, regras → Supabase    │ parametrizadas) │
+└──────────────────────────────────────────────────────────────────┼─────────────────┘
+                                                                   ▼
+                    Databricks: SQL Warehouse serverless → Unity Catalog `arko`
+                    config.* · gold.* (Delta), alimentado pelo ETL (Job + coletor)
+```
+
+- **Dados em tempo de execução:** cada análise consulta o Databricks na hora, pela SQL Statement API. Só as regras, os parâmetros e os objetivos ficam até 60 segundos em memória, para não repetir a mesma leitura a cada consulta. Uma mudança de parâmetro no Databricks vale em até 1 minuto.
+- **Supabase:** guarda só a auditoria (o texto digitado, o que foi identificado e o veredito) e, na Fase 6, o login. Nenhum dado de ativo é copiado para lá ([D-001](docs/decisoes.md#d-001--papel-do-supabase-só-login-e-auditoria)).
+- **Rotas:**
+  - `POST /api/analisar`: a análise completa.
+  - `GET /api/warmup`: acorda o SQL Warehouse, que leva cerca de 7 s a frio.
+  - `GET /api/health`: a aplicação está no ar.
+
+### Busca do ativo
+
+| Entrada | Como é encontrada |
+| --- | --- |
+| Ticker (`HGLG11`, `PETR4`) | `gold.dim_fii` ou `gold.dim_acao`, pelo ticker |
+| Nome de empresa ou FII sem ticker (`Petrobras`) | nome normalizado em `dim_acao`/`dim_fii` (todas as palavras); entre ações, a ON |
+| CNPJ de fundo | `gold.dim_fundo`, pelo CNPJ |
+| Nome de fundo (`fundo XP Crédito Privado`) | todas as palavras no nome, só fundos abertos ao público; prefere os que informam o prazo de resgate e, entre eles, o maior. A resposta avisa quantos foram encontrados |
+| Emissor de CDB/LCI/LCA | apelido em `gold.emissor_apelido` (ex.: "itau", "banco do brasil"); senão, o nome precisa abrir o nome da instituição no IF.data ("inter" → "BANCO INTER S.A.") |
+| Tesouro | tipo + ano do nome em `gold.dim_titulo_publico`; sem o ano, a resposta lista os anos à venda |
+| Debênture, CRI, CRA | nome da empresa em `gold.dim_acao` (valor de mercado) |
+
+### Gráfico
+
+Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_janela`, com o benchmark de `config.benchmarks`. CDB, LCI, LCA e debêntures não têm histórico público. Para eles, o gráfico é uma **simulação** da taxa digitada sobre o histórico real do CDI ou do IPCA, marcada como simulada na tela.
 
 ## Estrutura do repositório
 
@@ -38,7 +80,7 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 | 1 | Databricks: catálogo, camadas, SGS e Tesouro, checagens de qualidade | concluída |
 | 2 | Databricks: emissores, fundos da CVM, ações e FIIs, regras e parâmetros | concluída |
 | 3 | Motor de regras em TypeScript, com testes | concluída |
-| 4 | Backend Next.js lendo do Databricks | pendente |
+| 4 | Backend Next.js lendo do Databricks | concluída (auditoria aguarda o projeto Supabase) |
 | 5 | Design system baseado no Apple HIG | pendente |
 | 6 | Telas: análise, auditoria, regras, dados | pendente |
 | 7 | Robustez: testes e2e, acessibilidade, warm-up | pendente |
@@ -53,6 +95,17 @@ cd web
 pnpm install
 cp .env.example .env.local   # preencha as variáveis
 pnpm dev
+```
+
+Variáveis (ver [web/.env.example](web/.env.example)):
+- **Databricks:** `DATABRICKS_HOST`, `DATABRICKS_WAREHOUSE_ID`, `DATABRICKS_CATALOG` e `DATABRICKS_TOKEN`. Em desenvolvimento, o token pode ser trocado por `DATABRICKS_CONFIG_PROFILE`, o perfil do Databricks CLI já autenticado.
+- **Supabase (auditoria):** `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY`. Sem elas, a análise funciona e a auditoria fica desligada. A tabela é criada por [web/supabase/migrations](web/supabase/migrations).
+
+Teste rápido:
+
+```bash
+curl -s localhost:3000/api/warmup
+curl -s -X POST localhost:3000/api/analisar -H "Content-Type: application/json" -d '{"texto":"HGLG11"}'
 ```
 
 Testes do motor de regras (não precisam do Databricks: leem as regras dos seeds):
@@ -139,7 +192,7 @@ Catálogo `arko` no Unity Catalog, com tabelas Delta. Cada camada é recriada po
 | FIIs | `fii_mensal`, `fii_imovel`, `fii_inquilino` | `dim_fii` (ticker, tipo, `n_imoveis`, `n_ufs`, `pct_maior_inquilino`, cotistas, PL) |
 | Ações | `companhia`, `acao_listada`, `dfp_indicador`, `capital_social` | `dim_acao` (setor, segmento de listagem, ROE, P/L, valor de mercado, `lucro_positivo`) |
 | Cotações | `cotacao_diaria`, `provento`, `ativo_negociado` | `fato_cotacao` (com `indice_retorno_total`), `fato_provento` |
-| Rentabilidade | — | `serie_mensal` (ativo e benchmark no fim de cada mês, 37 meses), `rentabilidade_janela` (12/24/36 meses e % do benchmark), `dy_12m` |
+| Rentabilidade | — | `serie_mensal` (ativo e benchmark no fim de cada mês, 40 meses), `rentabilidade_janela` (12/24/36 meses e % do benchmark), `dy_12m` |
 
 Rentabilidade entre duas datas: `índice(fim) / índice(início) - 1`, onde o índice é `indice_acumulado` (benchmarks do SGS), `indice_retorno_total` (ações, FIIs, Ibovespa, IFIX), a cota (fundos) ou o PU (Tesouro).
 
@@ -156,7 +209,7 @@ O veredito sai só das regras de `config.regras` aplicadas às características 
 - ticker e CNPJ;
 - o que sobra como nome candidato do emissor ou do fundo.
 
-**2. Buscar os dados** (Fase 4). Com o ticker, o CNPJ ou o nome candidato, a aplicação consulta o gold no Databricks: segmento do banco, dados do fundo, do FII ou da ação, vencimento real do título.
+**2. Buscar os dados** ([lib/dados/resolver.ts](web/lib/dados/resolver.ts)). Com o ticker, o CNPJ ou o nome candidato, a aplicação consulta o gold no Databricks: segmento do banco, dados do fundo, do FII ou da ação, vencimento real do título.
 
 **3. Montar as características** ([caracteristicas.ts](web/lib/engine/caracteristicas.ts)). Junta o texto e os dados nas variáveis que as regras usam: `emissor.segmento`, `prazo_anos`, `taxa.equivalente_bruto_pct_cdi`, `fundo.dias_resgate`, `fii.n_ufs`, `acao.roe` etc. Isentos de IR ganham o equivalente bruto pela tabela regressiva de `config.parametros`.
 
@@ -202,5 +255,4 @@ As decisões tomadas onde o enunciado não define estão em [docs/decisoes.md](d
 
 O enunciado pede estas seções no README final. Cada uma é preenchida na fase indicada.
 
-- **Arquitetura:** Fase 4.
 - **O que ficou de fora:** Fase 8.

@@ -6,7 +6,7 @@
 # MAGIC
 # MAGIC | Tabela | Grão | Conteúdo |
 # MAGIC | --- | --- | --- |
-# MAGIC | `gold.serie_mensal` | ativo × mês | Valor do ativo (cota, PU ou índice de retorno total) e do benchmark no fim de cada mês, 37 meses |
+# MAGIC | `gold.serie_mensal` | ativo × mês | Valor do ativo (cota, PU ou índice de retorno total) e do benchmark no fim de cada mês, 40 meses |
 # MAGIC | `gold.rentabilidade_janela` | ativo × janela | Rentabilidade de 12, 24 e 36 meses do ativo e do benchmark, e o % do benchmark |
 # MAGIC | `gold.dy_12m` | ticker | Proventos dos últimos 12 meses sobre o último preço |
 # MAGIC
@@ -22,7 +22,7 @@
 
 # COMMAND ----------
 
-MESES = 37
+MESES = 40  # o IPCA sai com cerca de 2 meses de atraso; 40 meses garantem a janela de 36 com benchmark
 JANELAS = [12, 24, 36]
 inicio_serie = F.add_months(F.last_day(F.current_date()), -MESES)
 
@@ -99,7 +99,7 @@ serie = ativos.join(bench, ["benchmark", "mes"], "left").select(
     "tipo_ativo", "id_ativo", "benchmark", "mes", F.col("data").alias("data_ativo"), "valor_ativo", "data_benchmark", "valor_benchmark"
 )
 gravar(serie, "gold", "serie_mensal",
-       "Valor do ativo e do benchmark no fim de cada mês (37 meses), para o gráfico de rentabilidade")
+       "Valor do ativo e do benchmark no fim de cada mês (40 meses), para o gráfico de rentabilidade")
 
 # COMMAND ----------
 

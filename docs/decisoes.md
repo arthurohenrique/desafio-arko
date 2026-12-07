@@ -229,6 +229,7 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 | Fundo de renda fixa sem rentabilidade conhecida | Reprovado | A regra "100% do CDI ou menos é reprovado" não pode ser verificada; na dúvida, reprova |
 | Fundo de ações | Não recomenda | Nenhuma regra o encaixa num objetivo; a filosofia põe ações direto na aposentadoria. As regras da escada de liquidez valem só para fundos de renda fixa e FIDC, para que um fundo de ações D+3 não caia em "objetivo com data" (renda variável nunca entra para 1 a 5 anos) |
 | FII de papel ou híbrido | Recomenda com condição | Pode entrar, desde que a carteira de FIIs fique com pelo menos 50% em tijolo |
+| Fundo D+0 de administrador que não é S1/S2 | Objetivo com data (não reserva) | A reserva exige instituição grande; a escada de liquidez aceita D+0 para objetivo com data |
 | Renda variável | Só aposentadoria | Nunca para objetivo de 1 a 5 anos (4.1) |
 
 ## D-019 · Bronze das fontes grandes: arquivo vigente
@@ -238,3 +239,16 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 **Decisão:** nas fontes da CVM e nas cotações, a bronze lê a versão mais recente de cada arquivo entre todas as coletas (`arquivos_vigentes`), e não todas as cópias. Os zips são extraídos para o Volume `bronze.extraido` e cada CSV é lido com o próprio cabeçalho, unido aos outros pelo nome da coluna.
 
 **Motivo:** o informe diário é incremental (cada coleta traz só os meses novos), então ler todas as coletas é necessário; ler todas as cópias de um mesmo arquivo só duplicaria dados. Ler arquivo por arquivo evita que o Spark aplique o cabeçalho de um ano a outro, quando o layout muda (como antes e depois da CVM 175).
+
+## D-020 · Busca do ativo pelo texto
+
+**Status:** aceita (Fase 4)
+
+**Decisão:**
+- **Emissor de renda fixa bancária:** primeiro pelo apelido (`config.emissores_apelidos`); senão, o nome digitado precisa *abrir* o nome da instituição no IF.data, com ou sem "banco" na frente. Buscar a palavra em qualquer posição casava nomes errados: "CDB Banco Pequeno" encontrava "HR Sociedade de Crédito... de Pequeno Porte".
+- **Candidatos a nome:** o parser manda o nome sem as palavras genéricas ("brasil"), a primeira palavra e o nome completo ("banco do brasil"). O nome completo casa apelidos com mais de uma palavra.
+- **Texto sem tipo nem ticker** ("Petrobras", "BB Renda Fixa Curto Prazo Automático"): a busca tenta o nome em ações e FIIs (prefere a ação ON e a maior empresa) e depois em fundos. A resposta avisa como o texto foi entendido ("Entendi Petrobras como o ticker PETR3").
+- **Vários fundos com o mesmo nome:** só os abertos ao público; prefere os que informam o prazo de resgate e, entre eles, o de maior patrimônio. A resposta diz quantos foram encontrados e sugere o CNPJ.
+- **Tesouro sem ano:** se só um título do tipo está à venda, ele é usado; senão, a resposta lista os anos à venda e pede o vencimento.
+
+**Limitação:** um nome que não está em nenhuma tabela (banco fora do IF.data, empresa sem ação na bolsa) não é encontrado. A análise segue com as características digitadas, e as regras com `se_faltar_dado = reprova` decidem.

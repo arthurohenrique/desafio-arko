@@ -182,6 +182,12 @@ describe("fundos", () => {
     expect(decisivas(longo)).toContain("4.4-prefere-direto");
   });
 
+  it("fundo D+0 de administrador que não é grande → não é reserva, mas serve a objetivo com data", () => {
+    const a = analisarTexto("fundo di sintético", { fundo: fundo({ administradorSegmento: "S4" }) });
+    expect(a.objetivo?.codigo).toBe("OBJETIVO_DATA");
+    expect(a.veredito).toBe("RECOMENDA");
+  });
+
   it("FIDC → aceito: dá acesso ao que pessoa física não compra direto", () => {
     const a = analisarTexto("fidc sintético", {
       fundo: fundo({ tipoFundo: "FIDC", classificacao: null, diasResgate: 60, pctCdiPorJanela: { 12: 120 } }),

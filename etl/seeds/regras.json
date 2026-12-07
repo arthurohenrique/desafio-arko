@@ -956,7 +956,7 @@
   },
   {
     "id": "obj-data-fundo",
-    "nome": "Objetivo com data: fundo com resgate em poucos dias",
+    "nome": "Objetivo com data: fundo com resgate em até alguns dias",
     "secao": "4.4",
     "classes": [
       "FUNDO"
@@ -989,26 +989,12 @@
     ],
     "se_faltar_dado": "ignora",
     "passa": {
-      "and": [
+      "<=": [
         {
-          ">": [
-            {
-              "var": "fundo.dias_resgate"
-            },
-            {
-              "var": "param.liquidez_reserva_max_dias"
-            }
-          ]
+          "var": "fundo.dias_resgate"
         },
         {
-          "<=": [
-            {
-              "var": "fundo.dias_resgate"
-            },
-            {
-              "var": "param.dias_resgate_objetivo_data_max"
-            }
-          ]
+          "var": "param.dias_resgate_objetivo_data_max"
         }
       ]
     },

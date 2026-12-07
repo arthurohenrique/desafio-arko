@@ -147,7 +147,7 @@ export function montarCaracteristicas(
         taxa_compra: dados.titulo.taxaCompra,
       };
       if (!dados.titulo.emNegociacao) avisos.push(`${dados.titulo.nomeExibicao} não está mais à venda no Tesouro Direto.`);
-    } else {
+    } else if (interp.anoInformado) {
       avisos.push("Não encontrei esse título na base do Tesouro Direto; a análise usa as características digitadas.");
     }
   }
@@ -211,6 +211,12 @@ export function montarCaracteristicas(
     };
     c.dy_12m = a.dy12m;
     c.dy_12m_fmt = a.dy12m === null ? null : formatarPercentual(a.dy12m);
+  }
+
+  // Renda fixa sem vencimento nem liquidez: não dá para encaixar num objetivo (reserva, data, varal).
+  const rendaFixa = classe === "RF_BANCARIA" || classe === "TITULO_PUBLICO" || classe === "CREDITO_PRIVADO";
+  if (rendaFixa && !vencimento && interp.liquidezDias === null) {
+    avisos.push("Informe o vencimento (ex.: 2029) ou a liquidez (ex.: liquidez diária) para encaixar o título num objetivo.");
   }
 
   if (!classe) {
