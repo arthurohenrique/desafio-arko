@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.sem_coleta:
         cliente = WorkspaceClient(profile=args.profile)
         warehouse_id = coleta.escolher_warehouse(cliente, args.warehouse_id)
-        fontes = [f.strip() for f in args.fontes.split(",") if f.strip()]
+        fontes = coleta.validar_fontes(parser, args.fontes)
         coleta.coletar(cliente, warehouse_id, catalogo, fontes, args.recriar)
 
     # O SDK e o CLI leem o perfil; o bundle recebe o catálogo como variável.

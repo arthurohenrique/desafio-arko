@@ -12,8 +12,10 @@
 # MAGIC | Valor nulo ou zerado | Taxa ou preço ausente, zerado ou que não pôde ser convertido |
 # MAGIC | Salto anormal | Variação diária de preço acima do limite |
 # MAGIC | Frescor | Última data muito antiga |
-# MAGIC | Referência faltando | Tipo de título sem classificação em `config` |
-# MAGIC | Tabela vazia | Tabela gold sem linhas |
+# MAGIC | Referência faltando | Tipo de título sem classificação; apelido de banco sem instituição; regra com parâmetro inexistente |
+# MAGIC | Mês faltando | Mês sem informe diário de fundos nos 36 meses anteriores |
+# MAGIC | Sem cotação | FII ou ação sem preço no Yahoo |
+# MAGIC | Tabela vazia | Tabela gold ou de config sem linhas |
 
 # COMMAND ----------
 
@@ -182,15 +184,134 @@ registrar(
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ## Config: regras e parâmetros
+
+# COMMAND ----------
+
+T_REGRAS = tabela("config", "regras")
+chaves_param = {linha["chave"] for linha in spark.table(tabela("config", "parametros")).select("chave").collect()}
+usados = set()
+for linha in spark.table(T_REGRAS).collect():
+    texto_regra = " ".join(str(linha[c] or "") for c in ("aplica_se", "passa", "mensagem_ok", "mensagem_falha", "alternativa"))
+    usados |= {re.sub(r"_fmt$", "", p) for p in re.findall(r"param\.([a-z0-9_]+)", texto_regra)}
+sem_param = sorted(usados - chaves_param)
+registrar(T_REGRAS, "regra usa parâmetro inexistente em config.parametros", "falha", len(sem_param), ", ".join(sem_param))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Instituições financeiras
+
+# COMMAND ----------
+
+T_INST = tabela("silver", "instituicao_financeira")
+duplicidade(T_INST, ["cnpj_base"])
+apelido_orfao = (
+    spark.table(tabela("config", "emissores_apelidos"))
+    .withColumn("cnpj_base", F.lpad(so_digitos("cnpj_base"), 8, "0"))
+    .join(spark.table(T_INST).select("cnpj_base"), "cnpj_base", "left_anti")
+)
+registrar(tabela("config", "emissores_apelidos"), "apelido cujo CNPJ base não está no IF.data", "falha",
+          apelido_orfao.count(), exemplos(apelido_orfao, ["apelido", "cnpj_base"]))
+sem_segmento = spark.table(T_INST).filter("situacao = 'ATIVA' AND segmento_prudencial IS NULL")
+registrar(T_INST, "instituição ativa sem segmento prudencial", "aviso", sem_segmento.count(), exemplos(sem_segmento, ["cnpj_base", "nome"]))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Fundos
+
+# COMMAND ----------
+
+T_COTA = tabela("silver", "fundo_cota_diaria")
+duplicidade(T_COTA, ["cnpj", "data"])
+cota_zerada = spark.table(T_COTA).filter("cota IS NULL OR cota <= 0")
+registrar(T_COTA, "cota nula ou zerada (fica fora do gold)", "aviso", cota_zerada.count(), exemplos(cota_zerada, ["cnpj", "data", "cota"]))
+
+meses_presentes = {r["mes"] for r in spark.table(T_COTA).select(F.date_format("data", "yyyy-MM").alias("mes")).distinct().collect()}
+mes_atual = datetime.now(timezone.utc).date().replace(day=1)
+esperados = []
+ano, mes = mes_atual.year, mes_atual.month
+for _ in range(36):  # o mês corrente pode ainda não ter sido publicado; confere os 36 anteriores
+    ano, mes = (ano, mes - 1) if mes > 1 else (ano - 1, 12)
+    esperados.append(f"{ano}-{mes:02d}")
+faltando = sorted(set(esperados) - meses_presentes)
+registrar(T_COTA, "mês faltando no informe diário (36 meses anteriores)", "falha", len(faltando), ", ".join(faltando))
+
+T_DIM_FUNDO = tabela("gold", "dim_fundo")
+sem_prazo = spark.table(T_DIM_FUNDO).filter("dias_resgate IS NULL AND tipo_fundo = 'FIF' AND NOT exclusivo")
+registrar(T_DIM_FUNDO, "fundo aberto ao público sem prazo de resgate no extrato", "aviso", sem_prazo.count(), exemplos(sem_prazo, ["cnpj", "nome"]))
+duplicidade(T_DIM_FUNDO, ["cnpj"])
+
+T_COTA_MENSAL = tabela("gold", "fato_fundo_cota_mensal")
+janela_fundo = Window.partitionBy("cnpj").orderBy("mes")
+saltos_fundo = (
+    spark.table(T_COTA_MENSAL)
+    .withColumn("cota_anterior", F.lag("cota").over(janela_fundo))
+    .filter(F.abs(F.col("cota") / F.col("cota_anterior") - 1) > 0.5)
+)
+registrar(T_COTA_MENSAL, "cota variou mais de 50% em um mês", "aviso", saltos_fundo.count(), exemplos(saltos_fundo, ["cnpj", "mes", "cota_anterior", "cota"]))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## FIIs, ações e cotações
+
+# COMMAND ----------
+
+T_FII = tabela("gold", "dim_fii")
+duplicidade(T_FII, ["ticker"])
+tijolo_sem_imovel = spark.table(T_FII).filter("tipo = 'TIJOLO' AND n_imoveis = 0")
+registrar(T_FII, "FII de tijolo sem imóvel no informe trimestral", "aviso", tijolo_sem_imovel.count(), exemplos(tijolo_sem_imovel, ["ticker", "nome"]))
+
+T_ACAO = tabela("gold", "dim_acao")
+duplicidade(T_ACAO, ["ticker"])
+sem_fundamento = spark.table(T_ACAO).filter("lucro_controladores IS NULL")
+registrar(T_ACAO, "ação sem lucro na DFP (companhia sem DFP no período)", "aviso", sem_fundamento.count(), exemplos(sem_fundamento, ["ticker", "empresa"]))
+
+T_COTACAO = tabela("silver", "cotacao_diaria")
+duplicidade(T_COTACAO, ["ticker", "data"])
+for tabela_dim in (T_FII, T_ACAO):
+    sem_cotacao = spark.table(tabela_dim).join(spark.table(T_COTACAO).select("ticker").distinct(), "ticker", "left_anti")
+    registrar(tabela_dim, "ticker sem cotação no Yahoo Finance", "aviso", sem_cotacao.count(), exemplos(sem_cotacao, ["ticker"]))
+
+janela_ticker = Window.partitionBy("ticker").orderBy("data")
+saltos_preco = (
+    spark.table(T_COTACAO)
+    .withColumn("anterior", F.lag("fechamento").over(janela_ticker))
+    .filter(F.abs(F.col("fechamento") / F.col("anterior") - 1) > 0.5)
+)
+registrar(T_COTACAO, "preço variou mais de 50% em um pregão", "aviso", saltos_preco.count(), exemplos(saltos_preco, ["ticker", "data", "anterior", "fechamento"]))
+
+T_SERIE = tabela("gold", "serie_mensal")
+sem_bench = spark.table(T_SERIE).filter("valor_benchmark IS NULL")
+registrar(T_SERIE, "mês do ativo sem valor do benchmark", "aviso", sem_bench.count(), exemplos(sem_bench, ["tipo_ativo", "id_ativo", "benchmark", "mes"]))
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Tabelas não vazias
 
 # COMMAND ----------
 
 for schema, nome in (
     ("bronze", "coleta_manifesto"),
+    ("config", "regras"),
+    ("config", "parametros"),
     ("gold", "fato_benchmark"),
     ("gold", "dim_titulo_publico"),
     ("gold", "fato_titulo_preco"),
+    ("gold", "dim_instituicao_financeira"),
+    ("gold", "emissor_apelido"),
+    ("gold", "dim_fundo"),
+    ("gold", "fato_fundo_cota_mensal"),
+    ("gold", "dim_fii"),
+    ("gold", "dim_acao"),
+    ("gold", "fato_cotacao"),
+    ("gold", "fato_provento"),
+    ("gold", "serie_mensal"),
+    ("gold", "rentabilidade_janela"),
+    ("gold", "dy_12m"),
 ):
     linhas = spark.table(tabela(schema, nome)).count()
     registrar(tabela(schema, nome), "tabela vazia", "falha", 1 if linhas == 0 else 0, f"{linhas} linhas")
@@ -198,6 +319,10 @@ for schema, nome in (
 for indice in ("CDI", "SELIC", "IPCA"):
     linhas = spark.table(tabela("gold", "fato_benchmark")).filter(F.col("indice") == indice).count()
     registrar(tabela("gold", "fato_benchmark"), f"benchmark {indice} vazio", "falha", 1 if linhas == 0 else 0, f"{linhas} linhas")
+
+for indice in [r["benchmark"] for r in spark.table(tabela("config", "benchmarks")).filter("fonte_benchmark = 'cotacao'").collect()]:
+    linhas = spark.table(tabela("gold", "fato_cotacao")).filter(F.col("ticker") == indice).count()
+    registrar(tabela("gold", "fato_cotacao"), f"benchmark {indice} vazio", "falha", 1 if linhas == 0 else 0, f"{linhas} linhas")
 
 # COMMAND ----------
 

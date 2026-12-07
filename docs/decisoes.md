@@ -58,7 +58,7 @@ Nenhum dado de ativo, preço, cota, provento, emissor, regra ou parâmetro é gr
 | Fundos | CVM: `cad_fi.csv` e `registro_fundo_classe.zip` (cadastro) e `inf_diario_fi_AAAAMM.zip` (informe diário) |
 | Títulos públicos | Tesouro Transparente: preços e taxas históricas do Tesouro Direto |
 | Ações e FIIs (cotações e proventos) | Yahoo Finance (tickers `.SA`), com brapi como alternativa |
-| Cadastro de FIIs (tipo, imóveis, inquilinos, estados) | CSV curado a partir dos relatórios gerenciais, com fonte por linha |
+| Cadastro de FIIs (tipo, imóveis, inquilinos, estados) | CVM: informes mensal e trimestral de FII (substituído; ver [D-015](#d-015--fiis-pelos-informes-da-cvm)) |
 
 **Observação:** desde a Resolução CVM 175 o cadastro de fundos tem um layout novo (`registro_fundo_classe`). O ETL precisa tratar o layout antigo e o novo.
 
@@ -75,17 +75,21 @@ Nenhum dado de ativo, preço, cota, provento, emissor, regra ou parâmetro é gr
 
 ## D-007 · Proxy do IFIX
 
-**Status:** proposta (confirmar na Fase 2)
+**Status:** aceita (Fase 2)
 
-**Contexto:** não há série histórica gratuita e estável do IFIX.
+**Contexto:** não há série histórica gratuita e estável do IFIX. No Yahoo Finance, `IFIX.SA` responde sem dados e `^IFIX` não existe.
 
-**Decisão proposta:** usar o ETF XFIX11 como proxy do IFIX no gráfico de FIIs, com a indicação "proxy" na tela.
+**Decisão:** o ETF XFIX11, que replica o IFIX, é o benchmark dos FIIs no gráfico, com a indicação "proxy" na tela. O símbolo fica no seed `indices_referencia.csv`; trocar de proxy não exige mexer em código. O Ibovespa vem de `^BVSP`.
+
+**Consequência:** o XFIX11 começou a ser negociado em novembro de 2020, o que cobre a janela de 36 meses.
 
 ## D-008 · O que é "banco grande"
 
-**Status:** proposta (confirmar na Fase 2)
+**Status:** aceita (Fase 2)
 
-**Decisão proposta:** instituição dos segmentos prudenciais S1 ou S2 do Banco Central. A lista de segmentos fica no parâmetro `segmentos_banco_grande`, então mudar o critério não exige mexer em código.
+**Decisão:** instituição dos segmentos prudenciais S1 ou S2 do Banco Central, segundo o cadastro do IF.data. A lista de segmentos fica no parâmetro `segmentos_banco_grande`, então mudar o critério não exige mexer em código.
+
+**Consequência observada nos dados (trimestre 2026-06):** S1 inclui Itaú Unibanco, Bradesco, Banco do Brasil, Caixa, Santander, BTG Pactual e Pan; S2 inclui XP, Nu Financeira (Nubank), Safra, BV, Sicoob e Sicredi. Banco Inter, C6, Daycoval, BMG e Agibank são S3 e **não** contam como banco grande. Exemplo: "CDB Banco Inter 110% CDI liquidez diária" não serve para a reserva pela regra 4.3 (FGC não é carta branca).
 
 ## D-009 · Download fora do Databricks e ingestão por Volume
 
@@ -138,3 +142,95 @@ Um único comando roda as duas etapas em sequência, para manter o ETL reprodut�
 **Decisão:** o seed `titulos_publicos_tipos.csv` guarda o ajuste entre o ano de vencimento e o ano do nome (`-19` para Renda+, `-4` para Educa+, `0` para os demais). O nome de exibição usa o ano ajustado; a data de vencimento continua a original.
 
 **Consequência:** as regras de vencimento (ex.: "2040 em diante fica de fora") devem usar a data de vencimento real, não o ano do nome. Isso entra no motor de regras (Fase 3).
+
+## D-014 · Regras como dado: formato
+
+**Status:** aceita (Fase 2)
+
+**Decisão:** cada regra é uma linha de `config.regras` (seed `regras.json`), com:
+
+| Campo | Uso |
+| --- | --- |
+| `classes` | Classes de ativo a que a regra se aplica (`RF_BANCARIA`, `TITULO_PUBLICO`, `FUNDO`, `FII`, `ACAO`, `CREDITO_PRIVADO`, `POUPANCA`, `COE`) |
+| `aplica_se` | Condição extra em JSON Logic (ex.: só para indexador CDI) |
+| `requer` | Características que precisam existir para avaliar a regra |
+| `se_faltar_dado` | `reprova` (conservador: sem o dado, a regra falha) ou `ignora` (a regra não é avaliada) |
+| `passa` | Condição em JSON Logic que o ativo precisa cumprir |
+| `efeito` | O que acontece quando `passa` é falso: `veta` (não recomenda), `condiciona` (recomenda com condição); `objetivo` indica a que objetivo o ativo serve quando `passa` é verdadeiro; `informa` só aparece na explicação |
+| `mensagem_ok` / `mensagem_falha` / `alternativa` | Textos da resposta, com marcadores `{caracteristica}` e `{param.x}` |
+
+Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `config.parametros` e são referenciados como `param.<chave>`. Uma checagem de qualidade falha o Job se uma regra citar um parâmetro que não existe.
+
+**Motivo:** JSON Logic é um formato aberto, com avaliador pronto em TypeScript e Python, e cabe numa coluna de texto. A regra fica legível e testável sem código por regra.
+
+**Exemplo de `se_faltar_dado`:** na regra "FGC não é carta branca", um emissor não encontrado na base reprova (não dá para provar que é banco grande); na regra "vencimento de 2040 em diante", um CDB de liquidez diária sem vencimento não é avaliado.
+
+## D-015 · FIIs pelos informes da CVM
+
+**Status:** aceita (Fase 2); substitui o "CSV curado" de D-005
+
+**Contexto:** os informes mensal e trimestral de FII da CVM trazem composição do ativo, endereço de cada imóvel e participação de cada inquilino na receita. Um CSV montado à mão seria menor, desatualizaria e dependeria de fonte manual.
+
+**Decisão:**
+- **Ticker:** vem do ISIN da cota (`BRHGLGCTF004` → `HGLG11`). Só entram FIIs com ISIN no padrão e negociação em bolsa.
+- **Tipo:** pela composição do ativo no informe mensal, com o limite `fii_tipo_pct_minimo` (50%): `TIJOLO` (imóveis), `DESENVOLVIMENTO` (imóveis, mas a maior parte em construção ou para venda), `PAPEL` (CRI, LCI, LIG e similares), `FOF` (cotas de FII), `AGRO` (segmento agro) e `HIBRIDO` (nenhum domina).
+- **Imóveis:** contam só os "imóveis para renda acabados" do trimestre mais recente.
+- **Estados:** a última sigla de UF encontrada no endereço do imóvel. O endereço é texto livre; imóveis sem sigla reconhecível ficam sem UF e não contam (a coluna `n_imoveis_sem_uf` mostra quantos).
+- **Inquilinos:** `pct_maior_inquilino` é a maior participação de uma linha de inquilino na receita do FII. Shoppings costumam informar 0% em todas as linhas; nesse caso o valor fica nulo e a regra de inquilino único não é avaliada.
+
+**Limitação:** Fiagro não está nos informes de FII. Um Fiagro digitado não é encontrado na base e recebe a resposta "não encontrei dados".
+
+## D-016 · Fundos: escada de liquidez, histórico e administrador
+
+**Status:** aceita (Fase 2)
+
+**Decisão:**
+- **Prazo de resgate (`dias_resgate`):** `QT_DIA_PAGTO_RESGATE` do extrato da CVM, que é o prazo total até o pagamento. Se faltar, vale o prazo de conversão.
+- **Histórico:** desde a data mais antiga entre o início da classe e a constituição e o registro do fundo. Na adaptação à CVM 175 muitas classes foram registradas de novo, e usar só a data da classe faria fundos antigos parecerem novos.
+- **Fundo de fundos:** campo `FUNDO_COTAS` do extrato; sem extrato, `Classe_Cotas` do cadastro.
+- **"Instituição grande" do fundo DI:** segmento prudencial do administrador no IF.data, pelo CNPJ base.
+- **Rentabilidade contra o CDI:** cota do fim do mês, em janelas de 12, 24 e 36 meses (`gold.rentabilidade_janela`). O informe diário é coletado para os últimos 37 meses; meses fechados já enviados não são baixados de novo.
+
+## D-017 · Ações: fundamentos pela DFP
+
+**Status:** aceita (Fase 2)
+
+**Contexto:** os três filtros da regra 4.6 precisam de números. As APIs gratuitas de fundamentos são instáveis ou pedem cadastro; a CVM publica as demonstrações financeiras de todas as companhias abertas.
+
+**Decisão:**
+- **Tickers e segmento de listagem:** formulário cadastral (FCA) da CVM.
+- **Setor:** cadastro de companhias abertas da CVM.
+- **Lucro e patrimônio:** DFP dos dois últimos exercícios fechados. As contas são achadas pela descrição padronizada no segundo nível do plano de contas, porque o código muda entre empresas comuns e bancos.
+- **Filtros, com limites em `config.parametros`:**
+  - qualidade do ativo: lucro dos controladores positivo nos dois exercícios e ROE de pelo menos 10%;
+  - qualidade da gestão: segmento Novo Mercado ou Nível 2;
+  - preço: P/L de até 15.
+- **Valor de mercado:** ações em circulação (capital menos tesouraria) × último preço de cada espécie.
+- **Escala das ações:** algumas companhias informam a composição do capital em milhares de ações, sem indicar a escala (na DFP de 2025: Vale, Itaú, Taesa). O ETL compara com o número de ações implícito em lucro / LPA e multiplica por 1.000 quando a razão fica entre 300 e 3.000. Sem essa correção, o P/L do Itaú saía 0,01.
+- **P/L:** preço do ticker / LPA básico da espécie (ON ou PN), que a DFP informa em R$ por ação. Sem LPA da espécie, e para units, valor de mercado / lucro dos controladores.
+
+**Limitação:** a DFP não traz a composição das units; o P/L de uma unit vem do valor de mercado da companhia.
+
+## D-018 · Interpretações da filosofia onde as regras parecem conflitar
+
+**Status:** aceita (Fase 2)
+
+| Situação | Decisão | Motivo |
+| --- | --- | --- |
+| CDB prefixado ou IPCA+ de banco grande | Recomenda com condição | A filosofia diz que pré e IPCA+ "entram por Tesouro"; o CDB não é proibido, mas não é a via preferida |
+| Tesouro Selic | Recomenda com condição | É título público (o mais seguro), mas a filosofia põe o pós-fixado no CDB de banco grande |
+| CDB de liquidez diária de banco grande | Recomenda com condição, para a reserva | Segue o exemplo do enunciado (Itaú 100% CDI): serve como a parte da reserva com resgate imediato |
+| FIDC | Não é vetado como estruturado | A filosofia cita o FIDC como caso em que o fundo vale mais que o ativo direto |
+| FIP e FIIM | Vetados como produto estruturado | Ilíquidos e fora da escada de liquidez |
+| Fundo de renda fixa sem rentabilidade conhecida | Reprovado | A regra "100% do CDI ou menos é reprovado" não pode ser verificada; na dúvida, reprova |
+| Fundo de ações | Não recomenda | Nenhuma regra o encaixa num objetivo; a filosofia põe ações direto na aposentadoria |
+| FII de papel ou híbrido | Recomenda com condição | Pode entrar, desde que a carteira de FIIs fique com pelo menos 50% em tijolo |
+| Renda variável | Só aposentadoria | Nunca para objetivo de 1 a 5 anos (4.1) |
+
+## D-019 · Bronze das fontes grandes: arquivo vigente
+
+**Status:** aceita (Fase 2)
+
+**Decisão:** nas fontes da CVM e nas cotações, a bronze lê a versão mais recente de cada arquivo entre todas as coletas (`arquivos_vigentes`), e não todas as cópias. Os zips são extraídos para o Volume `bronze.extraido` e cada CSV é lido com o próprio cabeçalho, unido aos outros pelo nome da coluna.
+
+**Motivo:** o informe diário é incremental (cada coleta traz só os meses novos), então ler todas as coletas é necessário; ler todas as cópias de um mesmo arquivo só duplicaria dados. Ler arquivo por arquivo evita que o Spark aplique o cabeçalho de um ano a outro, quando o layout muda (como antes e depois da CVM 175).

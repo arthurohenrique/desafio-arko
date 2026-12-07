@@ -1,0 +1,3 @@
+simbolo_yahoo,ticker,nome,observacao
+^BVSP,IBOV,Ibovespa,Benchmark de ações
+XFIX11.SA,IFIX,IFIX (proxy: ETF XFIX11),Não há série gratuita do IFIX; o ETF XFIX11 replica o índice (ver D-007)

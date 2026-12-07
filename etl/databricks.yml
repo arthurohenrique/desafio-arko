@@ -4,6 +4,12 @@
 # Normalmente é usado por executar.py. Manualmente:
 #   databricks bundle deploy --profile arko
 #   databricks bundle run etl_arko --profile arko
+#
+# Ordem das tarefas (as que não dependem uma da outra rodam em paralelo):
+#   config ─┬─ mercado_bronze → mercado_silver → mercado_gold ─┐
+#           ├─ instituicoes ── fundos ──────────────────────────┤
+#           ├─ fii ─────────────────────────────────────────────┼─ rentabilidade → qualidade
+#           └─ cotacoes ── companhias ──────────────────────────┘
 
 bundle:
   name: desafio-arko-etl
@@ -27,7 +33,7 @@ resources:
   jobs:
     etl_arko:
       name: etl-arko
-      description: "Processa os arquivos brutos do Volume de landing: config → bronze → silver → gold → qualidade."
+      description: "Processa os arquivos brutos do Volume de landing em bronze, silver e gold, e roda as checagens de qualidade."
       max_concurrent_runs: 1
       parameters:
         - name: catalogo
@@ -38,24 +44,53 @@ resources:
         - task_key: config
           notebook_task:
             notebook_path: ./notebooks/10_config.py
-        - task_key: bronze
-          depends_on:
-            - task_key: config
+
+        - task_key: mercado_bronze
+          depends_on: [{task_key: config}]
           notebook_task:
-            notebook_path: ./notebooks/20_bronze.py
-        - task_key: silver
-          depends_on:
-            - task_key: bronze
+            notebook_path: ./notebooks/20_bronze_mercado.py
+        - task_key: mercado_silver
+          depends_on: [{task_key: mercado_bronze}]
           notebook_task:
-            notebook_path: ./notebooks/30_silver.py
-        - task_key: gold
-          depends_on:
-            - task_key: silver
+            notebook_path: ./notebooks/30_silver_mercado.py
+        - task_key: mercado_gold
+          depends_on: [{task_key: mercado_silver}]
           notebook_task:
-            notebook_path: ./notebooks/40_gold.py
+            notebook_path: ./notebooks/40_gold_mercado.py
+
+        - task_key: instituicoes
+          depends_on: [{task_key: config}]
+          notebook_task:
+            notebook_path: ./notebooks/21_instituicoes.py
+        - task_key: fundos
+          depends_on: [{task_key: instituicoes}]
+          notebook_task:
+            notebook_path: ./notebooks/22_fundos.py
+
+        - task_key: cotacoes
+          depends_on: [{task_key: config}]
+          notebook_task:
+            notebook_path: ./notebooks/25_cotacoes.py
+        - task_key: fii
+          depends_on: [{task_key: config}]
+          notebook_task:
+            notebook_path: ./notebooks/23_fii.py
+        - task_key: companhias
+          depends_on: [{task_key: cotacoes}]
+          notebook_task:
+            notebook_path: ./notebooks/24_companhias.py
+
+        - task_key: rentabilidade
+          depends_on:
+            - task_key: mercado_gold
+            - task_key: fundos
+            - task_key: fii
+            - task_key: companhias
+          notebook_task:
+            notebook_path: ./notebooks/45_rentabilidade.py
+
         - task_key: qualidade
-          depends_on:
-            - task_key: gold
+          depends_on: [{task_key: rentabilidade}]
           notebook_task:
             notebook_path: ./notebooks/50_qualidade.py
 

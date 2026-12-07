@@ -1,0 +1,6 @@
+codigo,ordem,nome,descricao
+RESERVA,1,Reserva de emergência,"Vem antes de tudo. Segurança e liquidez valem mais que rentabilidade."
+OBJETIVO_DATA,2,Objetivo com data,"Dinheiro para uma data conhecida, em até 2 anos."
+VARAL,3,Varal de vencimentos,"Renda fixa de médio e longo prazo: um vencimento por ano, a partir de 2 anos."
+APOSENTADORIA,4,Aposentadoria (renda passiva),"Previdência, depois fundos imobiliários, depois ações."
+DOLAR,5,Dólar,"Última etapa da ordem de alocação."

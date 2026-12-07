@@ -1,0 +1,9 @@
+classe,indexador,benchmark,fonte_benchmark
+FUNDO,*,CDI,sgs
+RF_BANCARIA,*,CDI,sgs
+TITULO_PUBLICO,SELIC,CDI,sgs
+TITULO_PUBLICO,PREFIXADO,CDI,sgs
+TITULO_PUBLICO,IPCA,IPCA,sgs
+TITULO_PUBLICO,IGPM,IPCA,sgs
+FII,*,IFIX,cotacao
+ACAO,*,IBOV,cotacao

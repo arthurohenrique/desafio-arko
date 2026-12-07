@@ -1,6 +1,7 @@
 -- Infraestrutura do Unity Catalog usada pelo ETL. Idempotente: pode rodar quantas vezes quiser.
 -- O coletor (etl/coleta.py) executa este arquivo pelo SQL Warehouse antes de enviar os arquivos,
--- trocando {catalogo} pelo nome do catálogo. Cada comando é separado por ponto e vírgula.
+-- trocando {catalogo} pelo nome do catálogo. Cada comando é separado por ponto e vírgula,
+-- então não use ponto e vírgula dentro dos comentários (COMMENT '...').
 --
 -- O catálogo é criado por SQL porque, no Databricks Free Edition, a API de catálogos exige um
 -- local de armazenamento, enquanto o CREATE CATALOG em SQL usa o armazenamento padrão da conta.
@@ -25,3 +26,6 @@ CREATE SCHEMA IF NOT EXISTS {catalogo}.ops
 
 CREATE VOLUME IF NOT EXISTS {catalogo}.bronze.landing
   COMMENT 'Arquivos brutos enviados pelo coletor, organizados por fonte e por coleta';
+
+CREATE VOLUME IF NOT EXISTS {catalogo}.bronze.extraido
+  COMMENT 'CSVs extraídos dos zips da landing, para o Spark ler, com a mesma organização de pastas';
