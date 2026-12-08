@@ -26,10 +26,12 @@ let cliente: SupabaseClient | null | undefined;
 
 function supabase(): SupabaseClient | null {
   if (cliente !== undefined) return cliente;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  // Só o servidor usa: sem o prefixo NEXT_PUBLIC_, a URL não vai para o navegador. O nome antigo
+  // continua aceito para quem já tinha configurado.
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chave = process.env.SUPABASE_SECRET_KEY;
   cliente = url && chave ? createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
-  if (!cliente) console.warn("Auditoria desligada: defina NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SECRET_KEY.");
+  if (!cliente) console.warn("Auditoria desligada: defina SUPABASE_URL e SUPABASE_SECRET_KEY.");
   return cliente;
 }
 

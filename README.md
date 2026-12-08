@@ -2,7 +2,7 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 7 concluída (robustez): 44 testes de ponta a ponta e de acessibilidade passam com dados reais, e a API tem limite de requisições. Faltam o projeto Supabase (auditoria e login), o deploy na Vercel e a Fase 8.
+> **Status:** Fase 7 concluída (robustez): 44 testes de ponta a ponta e de acessibilidade passam com dados reais, e a API tem limite de requisições. A auditoria grava no Supabase e o site está publicado na Vercel; falta a Fase 8.
 
 ## Arquitetura
 
@@ -24,7 +24,7 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 ```
 
 - **Dados em tempo de execução:** cada análise consulta o Databricks na hora, pela SQL Statement API. Só as regras, os parâmetros e os objetivos ficam até 60 segundos em memória, para não repetir a mesma leitura a cada consulta. Uma mudança de parâmetro no Databricks vale em até 1 minuto.
-- **Supabase:** guarda só a auditoria (o texto digitado, o que foi identificado e o veredito) e, na Fase 6, o login. Nenhum dado de ativo é copiado para lá ([D-001](docs/decisoes.md#d-001--papel-do-supabase-só-login-e-auditoria)).
+- **Supabase:** guarda só a auditoria (o texto digitado, o que foi identificado e o veredito); a plataforma não tem login. Nenhum dado de ativo é copiado para lá ([D-001](docs/decisoes.md#d-001--papel-do-supabase-só-login-e-auditoria)).
 - **Rotas:**
   - `POST /api/analisar`: a análise completa.
   - `GET /api/warmup`: acorda o SQL Warehouse, que leva cerca de 7 s a frio.
@@ -110,7 +110,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | Hospedagem | Vercel |
 | Dados | Databricks (Unity Catalog, tabelas Delta, SQL Warehouse) |
 | Acesso aos dados | SQL Statement API do Databricks |
-| Login e auditoria | Supabase (não guarda dados de ativos; ver [D-001](docs/decisoes.md#d-001--papel-do-supabase-só-login-e-auditoria)) |
+| Auditoria | Supabase (não guarda dados de ativos; ver [D-001](docs/decisoes.md#d-001--papel-do-supabase-só-login-e-auditoria)) |
 | Interpretação da entrada | Regex e tabelas de referência, sem LLM ([D-002](docs/decisoes.md#d-002--sem-llm)) |
 
 ## Plano de execução
@@ -121,9 +121,9 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | 1 | Databricks: catálogo, camadas, SGS e Tesouro, checagens de qualidade | concluída |
 | 2 | Databricks: emissores, fundos da CVM, ações e FIIs, regras e parâmetros | concluída |
 | 3 | Motor de regras em TypeScript, com testes | concluída |
-| 4 | Backend Next.js lendo do Databricks | concluída (auditoria aguarda o projeto Supabase) |
+| 4 | Backend Next.js lendo do Databricks | concluída |
 | 5 | Design system baseado no Apple HIG | concluída |
-| 6 | Telas: análise e auditoria | concluída (login e deploy aguardam Supabase e token do Databricks) |
+| 6 | Telas: análise e auditoria | concluída (sem login: a plataforma é aberta) |
 | 7 | Robustez: testes e2e, acessibilidade, limite de requisições | concluída |
 | 8 | Entrega: README final, vídeo, apresentação | pendente |
 
@@ -140,7 +140,7 @@ pnpm dev
 
 Variáveis (ver [web/.env.example](web/.env.example)):
 - **Databricks:** `DATABRICKS_HOST`, `DATABRICKS_WAREHOUSE_ID`, `DATABRICKS_CATALOG` e `DATABRICKS_TOKEN`. Em desenvolvimento, o token pode ser trocado por `DATABRICKS_CONFIG_PROFILE`, o perfil do Databricks CLI já autenticado.
-- **Supabase (auditoria):** `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY`. Sem elas, a análise funciona e a auditoria fica desligada. A tabela é criada por [web/supabase/migrations](web/supabase/migrations).
+- **Supabase (auditoria):** `SUPABASE_URL` e `SUPABASE_SECRET_KEY`. Sem elas, a análise funciona e a auditoria fica desligada. A tabela é criada por [web/supabase/migrations](web/supabase/migrations).
 - **Limite de requisições (opcional):** `LIMITE_ANALISES_POR_MINUTO`, por IP (padrão 20). Acima disso, a API responde 429 com `Retry-After` ([D-022](docs/decisoes.md#d-022--robustez-limite-de-requisições-e-testes-de-ponta-a-ponta)).
 
 Teste rápido:
@@ -360,7 +360,7 @@ As decisões tomadas onde o enunciado não define estão em [docs/decisoes.md](d
 **Da plataforma**
 
 - **Login:** não implementado. A plataforma é aberta (o enunciado só pede usuário de teste "se ela pedir login"), então não há usuário de teste.
-- **Auditoria** (diferencial): grava e lista as consultas no Supabase quando `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` estão configurados; sem eles, a tela explica que está desligada e a análise segue normalmente.
+- **Auditoria** (diferencial): grava e lista as consultas no Supabase quando `SUPABASE_URL` e `SUPABASE_SECRET_KEY` estão configurados; sem eles, a tela explica que está desligada e a análise segue normalmente.
 - **Endereço da análise:** a URL fica só no domínio (a consulta vai no histórico da aba, [web/lib/url.ts](web/lib/url.ts)); dá para voltar, avançar e recarregar, mas não para compartilhar o link de uma análise.
 - **Limite de requisições** em memória, por instância do servidor ([D-022](docs/decisoes.md)); um limite global pediria um Redis.
 - **Busca:** palavras de até 4 letras com erro de digitação ("cbd") não são corrigidas, para não trocar um nome curto por outro ([D-025](docs/decisoes.md)).

@@ -35,7 +35,7 @@ async function ListaConsultas() {
   if (consultas === null) {
     return (
       <Aviso tipo="atencao" titulo="Auditoria desligada">
-        Defina <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> e <code className="font-mono">SUPABASE_SECRET_KEY</code> e aplique a migração em{" "}
+        Defina <code className="font-mono">SUPABASE_URL</code> e <code className="font-mono">SUPABASE_SECRET_KEY</code> e aplique a migração em{" "}
         <code className="font-mono">web/supabase/migrations</code>. As análises continuam funcionando sem ela.
       </Aviso>
     );

@@ -91,7 +91,6 @@ export function Resultado({ resposta, titulo }: { resposta: RespostaAnalise; tit
         <h2 id="titulo-resultado" ref={titulo} tabIndex={-1} className="mt-0.5 text-titulo-2 font-bold tracking-tight text-rotulo outline-none">
           {ativo?.nome ?? resposta.consulta}
         </h2>
-        {ativo && ativo.nome !== resposta.consulta ? <p className="text-subtitulo text-rotulo-2">Você digitou: “{resposta.consulta}”</p> : null}
         <div className="mt-4">
           <SeloVeredito veredito={analise.veredito} tamanho="grande" />
         </div>
