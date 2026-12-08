@@ -2,7 +2,9 @@
 
 Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inter 110% CDI liquidez diária`, `Tesouro IPCA+ 2035`, `HGLG11`) e responde se ele é recomendado, aplicando a filosofia de investimento da casa às características do ativo. Todos os dados exibidos são lidos do Databricks em tempo de execução.
 
-> **Status:** Fase 7 concluída (robustez): 44 testes de ponta a ponta e de acessibilidade passam com dados reais, e a API tem limite de requisições. A auditoria grava no Supabase e o site está publicado na Vercel; falta a Fase 8.
+**Plataforma:** https://desafio-arko.vercel.app (aberta, sem login)
+
+> **Status:** Fases 0 a 7 concluídas. 114 testes unitários (motor de regras, busca, logos, URL, limite) e 70 testes de ponta a ponta e de acessibilidade, com dados reais do Databricks, passam. A auditoria grava no Supabase. Falta a Fase 8: vídeo e apresentação.
 
 ## Arquitetura
 
@@ -125,7 +127,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | 5 | Design system baseado no Apple HIG | concluída |
 | 6 | Telas: análise e auditoria | concluída (sem login: a plataforma é aberta) |
 | 7 | Robustez: testes e2e, acessibilidade, limite de requisições | concluída |
-| 8 | Entrega: README final, vídeo, apresentação | pendente |
+| 8 | Entrega: README final, vídeo, apresentação | README concluído; vídeo e apresentação pendentes |
 
 ## Como rodar
 
@@ -170,7 +172,7 @@ E2E_URL=https://<url-publicada> pnpm e2e # contra o ambiente publicado
 
 | Arquivo | O que cobre |
 | --- | --- |
-| [e2e/analise.spec.ts](web/e2e/analise.spec.ts) | Rolagem infinita dos exemplos (carga e falha), os quatro exemplos do enunciado (veredito, objetivo, regra decisiva, fundamentos, DY, gráfico), ativo desconhecido, gráfico pelo teclado, URL e voltar, erro do Databricks com "tentar de novo", limite de requisições, validação da API |
+| [e2e/analise.spec.ts](web/e2e/analise.spec.ts) | Rolagem infinita dos exemplos (carga e falha), os quatro exemplos do enunciado (veredito, objetivo, regra decisiva, fundamentos, DY, gráfico), ativo desconhecido, busca tolerante a erro, cards filtrados e regra do Enter, gráfico pelo teclado, URL e voltar, espera da análise com banco frio e quente, erro do Databricks com "tentar de novo", limite de requisições, validação da API |
 | [e2e/paginas.spec.ts](web/e2e/paginas.spec.ts) | Auditoria; barra do topo, título, Voltar e Avançar; nenhuma tela com rolagem horizontal (desktop e celular) |
 | [e2e/acessibilidade.spec.ts](web/e2e/acessibilidade.spec.ts) | axe (WCAG 2.1 AA) em todas as telas e em dois resultados completos, no claro e no escuro, com o conteúdo recolhido aberto |
 
