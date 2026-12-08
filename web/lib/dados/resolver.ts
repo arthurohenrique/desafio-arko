@@ -134,19 +134,34 @@ export async function resolver(interp: Interpretacao): Promise<Resolucao> {
   const r: Resolucao = { dados: {}, avisos: [], ativo: null, linhas: {}, rentabilidades: [], fontes: [] };
   const classe: Classe | null = interp.classe;
 
-  // Sem tipo, ticker nem CNPJ: o texto pode ser o nome de uma empresa, de um FII ou de um fundo
-  // ("Petrobras", "BB Renda Fixa Curto Prazo"). Tenta o nome nas tabelas antes de desistir.
+  // Palavras de tipo digitadas com erro ("tesoro", "debentur") foram corrigidas pelo parser: avisa.
+  if (interp.correcoes.length) {
+    r.avisos.push(`Corrigi ${interp.correcoes.map((c) => `“${c.de}” para “${c.para}”`).join(", ")}.`);
+  }
+
+  // Sem ticker nem CNPJ: o texto pode ser o nome de uma empresa, de um FII ou de um fundo ("Petrobras",
+  // "ação Vale", "FII Kinea Rendimentos", "BB Renda Fixa Curto Prazo"). A busca tolera letra faltando,
+  // acento e erro de digitação, e a resposta avisa quando o nome não casou exato.
   let ticker = interp.ticker;
   let procurarFundoPorNome = classe === "FUNDO";
-  if (!ticker && !interp.cnpj && classe === null && interp.nomesCandidatos.length) {
+  const nomeDigitado = interp.nomesCandidatos[0];
+  if (!ticker && !interp.cnpj && (classe === null || classe === "ACAO" || classe === "FII") && nomeDigitado) {
     r.fontes.push("gold.dim_acao", "gold.dim_fii");
-    ticker = await buscarTickerPorNome(interp.nomesCandidatos[0]);
-    if (ticker) r.avisos.push(`Entendi "${interp.textoOriginal}" como o ticker ${ticker}.`);
-    else procurarFundoPorNome = true;
+    const achado = await buscarTickerPorNome(nomeDigitado, classe === "ACAO" || classe === "FII" ? classe : null);
+    if (achado) {
+      ticker = achado.ticker;
+      r.avisos.push(
+        achado.exato
+          ? `Entendi "${interp.textoOriginal}" como ${achado.nome} (${achado.ticker}).`
+          : `Não achei "${nomeDigitado}" exatamente; entendi como ${achado.nome} (${achado.ticker}). Se não for este, digite o ticker.`,
+      );
+    } else if (classe === null) {
+      procurarFundoPorNome = true;
+    }
   }
 
   // Ticker: FII ou ação (a base decide qual)
-  if (ticker && (classe === null || classe === "FII")) {
+  if (ticker && (classe === null || classe === "FII" || classe === "ACAO")) {
     const { fii, acao, dy } = await buscarPorTicker(ticker);
     r.fontes.push("gold.dim_fii", "gold.dim_acao", "gold.dy_12m");
     r.linhas.dy = dy;
@@ -166,12 +181,14 @@ export async function resolver(interp: Interpretacao): Promise<Resolucao> {
     r.fontes.push("gold.dim_fundo", "gold.rentabilidade_janela");
     let fundo: LinhaFundo | null = null;
     if (interp.cnpj) fundo = await buscarFundoPorCnpj(interp.cnpj);
-    if (!fundo && interp.nomesCandidatos.length) {
-      const busca = await buscarFundosPorNome(interp.nomesCandidatos[0]);
+    if (!fundo && nomeDigitado) {
+      const busca = await buscarFundosPorNome(nomeDigitado, interp.textoOriginal, /\b(di|referenciado)\b/.test(interp.textoNormalizado));
       fundo = busca.escolhido;
-      if (busca.total > 1 && fundo) {
+      if (fundo && !busca.exato) {
+        r.avisos.push(`Não achei "${nomeDigitado}" exatamente; entendi como o fundo ${fundo.nome}. Se não for este, digite o nome completo ou o CNPJ.`);
+      } else if (fundo && busca.total > 1 && fundo.nome.toLowerCase() !== interp.textoOriginal.trim().toLowerCase()) {
         r.avisos.push(
-          `Encontrei ${busca.total} fundos com "${interp.nomesCandidatos[0]}" no nome; analisei o maior entre os que informam o prazo de resgate. Para outro, digite o CNPJ.`,
+          `Encontrei ${busca.total} fundos com "${nomeDigitado}" no nome; analisei o maior entre os que informam o prazo de resgate. Para outro, digite o nome completo ou o CNPJ.`,
         );
       } else if (fundo && classe === null) {
         r.avisos.push(`Entendi "${interp.textoOriginal}" como o fundo ${fundo.nome}.`);
@@ -211,6 +228,7 @@ export async function resolver(interp: Interpretacao): Promise<Resolucao> {
   if (classe === "RF_BANCARIA") {
     r.fontes.push("gold.emissor_apelido", "gold.dim_instituicao_financeira");
     const inst = await buscarInstituicao(interp.nomesCandidatos);
+    if (inst?.aproximado) r.avisos.push(`Não achei o emissor "${nomeDigitado}" exatamente; entendi como ${inst.nome}.`);
     r.linhas.instituicao = inst;
     r.dados.emissor = inst ? { cnpjBase: inst.cnpj_base, nome: inst.nome, segmentoPrudencial: inst.segmento_prudencial } : null;
   }
@@ -219,6 +237,7 @@ export async function resolver(interp: Interpretacao): Promise<Resolucao> {
   if (classe === "CREDITO_PRIVADO" && interp.nomesCandidatos.length) {
     r.fontes.push("gold.dim_acao");
     const empresa = await buscarEmpresa(interp.nomesCandidatos[0]);
+    if (empresa && !empresa.exato) r.avisos.push(`Não achei a empresa "${nomeDigitado}" exatamente; entendi como ${empresa.empresa}.`);
     r.linhas.empresa = empresa;
     r.dados.empresaEmissora = empresa ? { nome: empresa.empresa, valorMercado: empresa.valor_mercado } : null;
   }

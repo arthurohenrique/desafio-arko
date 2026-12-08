@@ -83,25 +83,31 @@ test("gráfico: troca de janela, leitura pelo teclado e tabela", async ({ page }
   await expect(grafico.getByRole("table").locator("tbody tr")).toHaveCount(25);
 });
 
-test("a análise fica na URL e o voltar do navegador funciona", async ({ page }) => {
+test("o endereço fica limpo, e voltar e recarregar continuam funcionando", async ({ page }) => {
   await page.goto("/?q=MXRF11");
   await expect(page.locator("#titulo-resultado")).toBeVisible();
   await expect(page.getByRole("searchbox")).toHaveValue("MXRF11");
+  await expect(page).toHaveURL(/\/$/); // o link de entrada vira só o domínio
 
-  await page.getByRole("searchbox").fill("HGLG11");
+  await page.getByRole("searchbox").fill("CDB Banco Inter 110% CDI liquidez diária");
   await page.getByRole("searchbox").press("Enter");
-  await expect(page).toHaveURL(/q=HGLG11/);
-  await expect(page.locator("#titulo-resultado")).toContainText("PÁTRIA LOG");
+  await expect(page.locator("#titulo-resultado")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  // A consulta fica no histórico da aba: recarregar refaz a mesma análise.
+  await page.reload();
+  await expect(page.getByRole("searchbox")).toHaveValue("CDB Banco Inter 110% CDI liquidez diária");
+  await expect(page.locator("#titulo-resultado")).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL(/q=MXRF11/);
   await expect(page.getByRole("searchbox")).toHaveValue("MXRF11");
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("tocar num card de exemplo abre a análise", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /^Ação Petrobras/ }).click();
-  await expect(page).toHaveURL(/q=Petrobras/);
+  await expect(page).toHaveURL(/\/$/); // endereço limpo: só o domínio
   await expect(page.locator("#titulo-resultado")).toContainText(/PETROBRAS|PETR/i);
   await expect(page.getByRole("searchbox", { name: "Ativo para analisar" })).toHaveValue("Petrobras");
 });
@@ -162,5 +168,68 @@ test.describe("rolagem infinita dos exemplos", () => {
     await page.unroute("**/api/exemplos**");
     await page.getByRole("button", { name: "Tentar de novo" }).click();
     await expect.poll(() => cards(page).count(), { timeout: 45_000 }).toBeGreaterThan(7);
+  });
+});
+
+test.describe("busca por nome, tipo e com erro de digitação", () => {
+  // Com o tipo no texto, o Enter analisa direto, e a resposta avisa quando o nome não casou exato.
+  const casos = [
+    { texto: "ação petrobas", ativo: /PETROBRAS/, aviso: /Não achei "petrobas" exatamente/ },
+    { texto: "ação magazine luisa", ativo: /MAGAZINE LUIZA/, aviso: /Não achei "magazine luisa" exatamente/ },
+    { texto: "ação vale", ativo: /^VALE$/, aviso: null },
+    { texto: "fii kinea rendimentos", ativo: /KINEA RENDIMENTOS/, aviso: null },
+    { texto: "tesoro ipca 2045", ativo: /Tesouro IPCA\+ 2045/, aviso: /Corrigi “tesoro” para “tesouro”/ },
+    { texto: "fundo bb renda fixa curto prazo automatico", ativo: /BB RENDA FIXA CURTO PRAZO AUTOMÁTICO/, aviso: /^Encontrei \d+ fundos com "bb renda fixa/ },
+  ];
+  for (const { texto, ativo, aviso } of casos) {
+    test(`“${texto}” encontra o ativo certo`, async ({ page }) => {
+      const r = await analisar(page, texto);
+      await expect(page.locator("#titulo-resultado")).toHaveText(ativo);
+      if (aviso) await expect(r.getByText(aviso)).toBeVisible();
+    });
+  }
+
+  test("emissor de CDB com erro de digitação, com aviso", async ({ page }) => {
+    const r = await analisar(page, "CDB Bradeco 100% CDI liquidez diária");
+    await expect(r.getByText(/Não achei o emissor "bradeco" exatamente; entendi como BANCO BRADESCO/)).toBeVisible();
+  });
+});
+
+test.describe("cards filtrados ao digitar e Enter", () => {
+  const cardsDaBusca = (page: Page) => page.getByRole("region", { name: /Ativos da base para/ }).getByRole("listitem").getByRole("button");
+
+  test("digitar filtra os cards pelo nome, com tolerância a erro", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("searchbox", { name: "Ativo para analisar" }).fill("petrob");
+    await expect(page.getByRole("heading", { name: /Ativos da base para “petrob”/ })).toBeVisible();
+    await expect(cardsDaBusca(page).filter({ hasText: "PETR4" })).toBeVisible();
+    // Os exemplos que não têm nada a ver somem.
+    await expect(cardsDaBusca(page).filter({ hasText: "HGLG11" })).toHaveCount(0);
+  });
+
+  test("Enter com nome só parecido espera a escolha de um card", async ({ page }) => {
+    await page.goto("/");
+    const busca = page.getByRole("searchbox", { name: "Ativo para analisar" });
+    await busca.fill("kinea");
+    await busca.press("Enter");
+    await expect(page.getByText("Não achei um ativo chamado “kinea”")).toBeVisible();
+    await expect(page.locator("#titulo-resultado")).toHaveCount(0);
+
+    await cardsDaBusca(page).filter({ hasText: "KNCR11" }).click();
+    await expect(page.locator("#titulo-resultado")).toContainText("KINEA");
+  });
+
+  test("Enter com o nome exato ou com características analisa direto", async ({ page }) => {
+    await analisar(page, "Petrobras");
+    await expect(page.locator("#titulo-resultado")).toContainText("PETROBRAS");
+    await analisar(page, "CDB Banco Inter 110% CDI liquidez diária");
+    await expect(page.locator("#titulo-resultado")).toContainText("CDB Banco Inter");
+  });
+
+  test("digitar outra coisa depois de uma análise volta aos cards", async ({ page }) => {
+    await analisar(page, "HGLG11");
+    await page.getByRole("searchbox", { name: "Ativo para analisar" }).fill("vale");
+    await expect(page.getByRole("heading", { name: /Ativos da base para “vale”/ })).toBeVisible();
+    await expect(page.locator("#titulo-resultado")).toHaveCount(0);
   });
 });

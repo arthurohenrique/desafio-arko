@@ -13,12 +13,14 @@
  */
 
 import { Building2, ChartLine, Landmark, PiggyBank, ReceiptText, RefreshCw, Wallet, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { Botao } from "@/components/ui/Botao";
 import { Esqueleto } from "@/components/ui/Esqueleto";
 import { LogoAtivo } from "@/components/ui/LogoAtivo";
 import type { ClasseExemplo, ExemploDaBase } from "@/lib/dados/exemplos";
+import { distancia, tolerancia } from "@/lib/engine/aproximacao";
+import { normalizar } from "@/lib/engine/parser";
 import { logoPorNome, type Logo } from "@/lib/logos";
 
 interface Exemplo {
@@ -151,8 +153,28 @@ function EsqueletoCard() {
 
 type Situacao = "ocioso" | "carregando" | "erro";
 
-export function CardsExemplos({ aoEscolher }: { aoEscolher: (texto: string) => void }) {
+/**
+ * O exemplo casa com o que foi digitado? Mesma tolerância da busca no servidor: cada palavra digitada
+ * precisa ser começo de uma palavra do exemplo ou diferir dela por erro de digitação.
+ */
+function combina(exemplo: Exemplo, busca: string): boolean {
+  const palavrasDoExemplo = normalizar(`${exemplo.texto} ${exemplo.titulo ?? ""} ${exemplo.classe}`).split(/[^a-z0-9]+/);
+  return normalizar(busca)
+    .split(/[^a-z0-9]+/)
+    .filter((p) => p.length >= 2)
+    .every((p) => palavrasDoExemplo.some((w) => w.startsWith(p) || (tolerancia(p) > 0 && distancia(w, p) <= tolerancia(p))));
+}
+
+interface CardsExemplosProps {
+  aoEscolher: (texto: string) => void;
+  /** Texto digitado (já com a espera de digitação): filtra os cards. Vazio mostra todos os exemplos. */
+  busca?: string;
+}
+
+/** Para recomeçar a lista quando a busca muda, o componente pai usa `key={busca}`. */
+export function CardsExemplos({ aoEscolher, busca = "" }: CardsExemplosProps) {
   const colunas = useSyncExternalStore(assinarColunas, lerColunas, () => 3);
+  const fixos = useMemo(() => (busca ? EXEMPLOS.filter((e) => combina(e, busca)) : EXEMPLOS), [busca]);
   const [extras, setExtras] = useState<Exemplo[]>([]);
   const [proxima, setProxima] = useState<number | null>(0);
   const [situacao, setSituacao] = useState<Situacao>("ocioso");
@@ -165,17 +187,17 @@ export function CardsExemplos({ aoEscolher }: { aoEscolher: (texto: string) => v
     emAndamento.current = true;
     setSituacao("carregando");
     try {
-      const resposta = await fetch(`/api/exemplos?pagina=${proxima}`);
+      const resposta = await fetch(`/api/exemplos?pagina=${proxima}${busca ? `&busca=${encodeURIComponent(busca)}` : ""}`);
       const corpo = (await resposta.json()) as { itens?: ExemploDaBase[]; proxima?: number | null; erro?: string };
       if (!resposta.ok || !corpo.itens) throw new Error(corpo.erro ?? `HTTP ${resposta.status}`);
       const novos = corpo.itens.map(daBase);
       setExtras((atuais) => {
         // Não repete um ativo que já está na tela (ex.: HGLG11 entre os exemplos do enunciado).
-        const vistos = new Set([...EXEMPLOS, ...atuais].map((e) => e.texto));
+        const vistos = new Set([...fixos, ...atuais].map((e) => e.texto));
         return [...atuais, ...novos.filter((e) => !vistos.has(e.texto))];
       });
       setProxima(corpo.proxima ?? null);
-      setAnuncio(`${novos.length} exemplos carregados.`);
+      setAnuncio(busca ? `${novos.length} ativos encontrados para ${busca}.` : `${novos.length} exemplos carregados.`);
       setSituacao("ocioso");
     } catch (erro) {
       console.error(erro);
@@ -183,7 +205,7 @@ export function CardsExemplos({ aoEscolher }: { aoEscolher: (texto: string) => v
     } finally {
       emAndamento.current = false;
     }
-  }, [proxima]);
+  }, [proxima, busca, fixos]);
 
   // Rolagem infinita: carrega quando o fim da lista chega perto da tela. Recria o observador a cada
   // página, então se o fim continuar visível (tela alta), a próxima página também vem.
@@ -195,14 +217,20 @@ export function CardsExemplos({ aoEscolher }: { aoEscolher: (texto: string) => v
     return () => observador.disconnect();
   }, [carregar, proxima, situacao]);
 
-  const todos = [...EXEMPLOS, ...extras];
+  const todos = [...fixos, ...extras];
   const porColuna = Array.from({ length: colunas }, (_, c) => todos.filter((_, i) => i % colunas === c));
+  const semResultado = busca && !todos.length && proxima === null && situacao === "ocioso";
 
   return (
     <section aria-labelledby="titulo-exemplos">
       <h2 id="titulo-exemplos" className="mb-2 text-nota text-rotulo-2">
-        Exemplos: toque para analisar
+        {busca ? `Ativos da base para “${busca}”: toque para analisar` : "Exemplos: toque para analisar"}
       </h2>
+      {semResultado ? (
+        <p className="rounded-grupo bg-celula px-4 py-6 text-center text-subtitulo text-rotulo-2">
+          Nenhum ativo da base com esse nome. Aperte Enter para analisar o texto como descrição do produto (ex.: CDB, LCI, debênture).
+        </p>
+      ) : null}
       <div className="flex items-start gap-3">
         {porColuna.map((lista, c) => (
           <ul key={c} className="flex min-w-0 flex-1 flex-col gap-3">
@@ -230,7 +258,7 @@ export function CardsExemplos({ aoEscolher }: { aoEscolher: (texto: string) => v
             </Botao>
           </>
         ) : proxima === null ? (
-          <p className="text-nota text-rotulo-2">Esses são todos os exemplos.</p>
+          semResultado ? null : <p className="text-nota text-rotulo-2">{busca ? "Esses são todos os ativos encontrados." : "Esses são todos os exemplos."}</p>
         ) : (
           <Botao estilo="simples" carregando={situacao === "carregando"} onClick={() => void carregar()}>
             {situacao === "carregando" ? "Carregando exemplos" : "Carregar mais exemplos"}

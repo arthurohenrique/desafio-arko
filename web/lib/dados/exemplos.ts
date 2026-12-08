@@ -9,6 +9,7 @@ import "server-only";
 
 import { logoDoAtivo, logoPorNome, type Logo } from "@/lib/logos";
 
+import { casamentoAproximado, normalizarNome } from "./consultas";
 import { consultar, tabela } from "./databricks";
 
 export type ClasseExemplo = "TITULO_PUBLICO" | "FII" | "ACAO" | "FUNDO";
@@ -71,17 +72,42 @@ function logoDe(l: Linha): Logo | null {
   return logoPorNome(l.texto);
 }
 
-const cache = new Map<number, { itens: ExemploDaBase[]; temMais: boolean; expiraEm: number }>();
+interface Pagina {
+  itens: ExemploDaBase[];
+  temMais: boolean;
+  /** Algum ativo tem exatamente o nome (ou o ticker) buscado. Só na busca. */
+  exato: boolean;
+  expiraEm: number;
+}
 
-/** Uma página de exemplos; `proxima` é nula quando a base acabou. */
-export async function exemplosDaBase(pagina: number): Promise<{ itens: ExemploDaBase[]; proxima: number | null }> {
-  if (!Number.isInteger(pagina) || pagina < 0 || pagina >= MAXIMO_PAGINAS) return { itens: [], proxima: null };
+const cache = new Map<string, Pagina>();
+const MAXIMO_NO_CACHE = 300;
 
-  let guardado = cache.get(pagina);
+export interface PaginaDeExemplos {
+  itens: ExemploDaBase[];
+  proxima: number | null;
+  /** Na busca: existe um ativo com exatamente esse nome ou ticker (a tela pode analisar direto). */
+  exato: boolean;
+}
+
+/**
+ * Uma página de exemplos; `proxima` é nula quando a base acabou. Com `busca`, só os ativos cujo nome
+ * (ou ticker) casa com o texto, do jeito tolerante da análise (letra faltando, acento, erro de
+ * digitação), em ordem de pontuação; o nome exato vem primeiro.
+ */
+export async function exemplosDaBase(pagina: number, busca = ""): Promise<PaginaDeExemplos> {
+  if (!Number.isInteger(pagina) || pagina < 0 || pagina >= MAXIMO_PAGINAS) return { itens: [], proxima: null, exato: false };
+  const completo = normalizarNome(busca);
+  const palavras = completo ? [...new Set(completo.split(" ").filter((p) => p.length >= 2))].slice(0, 6) : [];
+  if (completo && !palavras.length) return { itens: [], proxima: null, exato: false };
+
+  const chave = `${completo}|${pagina}`;
+  let guardado = cache.get(chave);
   if (!guardado || guardado.expiraEm <= Date.now()) {
+    const filtro = palavras.length ? casamentoAproximado("alvo", palavras, "b", 2) : null;
     // Inteiros já validados: LIMIT e OFFSET não aceitam marcador de parâmetro em todas as versões.
     const offset = pagina * TAMANHO_PAGINA;
-    const linhas = await consultar<Linha>(
+    const linhas = await consultar<Linha & { exato: boolean }>(
       `WITH preco_titulo AS (
          SELECT id_titulo, max_by(taxa_compra, data) AS taxa
            FROM ${tabela("gold", "fato_titulo_preco")}
@@ -92,6 +118,7 @@ export async function exemplosDaBase(pagina: number): Promise<{ itens: ExemploDa
                 CAST(NULL AS STRING) AS nome, d.indexador AS info, CAST(d.data_vencimento AS STRING) AS vencimento,
                 CAST(p.taxa AS DOUBLE) AS taxa, CAST(NULL AS DOUBLE) AS dy, CAST(NULL AS DOUBLE) AS pl, CAST(NULL AS INT) AS dias,
                 CAST(NULL AS STRING) AS marca1, CAST(NULL AS STRING) AS marca2,
+                trim(regexp_replace(lower(d.nome_exibicao), '[^a-z0-9]+', ' ')) AS nome_busca, CAST(NULL AS STRING) AS codigo,
                 row_number() OVER (ORDER BY d.data_vencimento) AS rn
            FROM ${tabela("gold", "dim_titulo_publico")} d
            LEFT JOIN preco_titulo p ON p.id_titulo = d.id_titulo
@@ -99,41 +126,55 @@ export async function exemplosDaBase(pagina: number): Promise<{ itens: ExemploDa
        ),
        fiis AS (
          SELECT 'FII', 1, f.ticker, f.ticker, f.nome, f.tipo_descricao, NULL, NULL, CAST(y.dy_12m AS DOUBLE), CAST(f.patrimonio_liquido AS DOUBLE), NULL,
-                f.gestor_nome, NULL,
+                f.gestor_nome, NULL, f.nome_normalizado, lower(f.ticker),
                 row_number() OVER (ORDER BY f.patrimonio_liquido DESC NULLS LAST, f.ticker)
            FROM ${tabela("gold", "dim_fii")} f
            JOIN ${tabela("gold", "dy_12m")} y ON y.ticker = f.ticker
        ),
        acoes AS (
          SELECT 'ACAO', 2, ticker, ticker, empresa, setor, NULL, NULL, NULL, CAST(valor_mercado AS DOUBLE), NULL,
-                empresa, NULL,
+                empresa, NULL, nome_normalizado, lower(ticker),
                 row_number() OVER (ORDER BY valor_mercado DESC NULLS LAST, ticker)
            FROM ${tabela("gold", "dim_acao")}
           WHERE preco IS NOT NULL
        ),
        fundos AS (
          SELECT 'FUNDO', 3,
-                regexp_replace(cnpj, '^(\\\\d{2})(\\\\d{3})(\\\\d{3})(\\\\d{4})(\\\\d{2})$', '$1.$2.$3/$4-$5'),
+                -- O card manda o nome do fundo para a busca (que casa o nome completo primeiro), não o CNPJ.
+                nome,
                 nome, NULL, coalesce(classificacao_anbima, classificacao, tipo_fundo), NULL, NULL, NULL,
                 CAST(patrimonio_liquido AS DOUBLE), CAST(dias_resgate AS INT),
-                gestor_nome, NULL,
+                gestor_nome, NULL, nome_normalizado, CAST(NULL AS STRING),
                 row_number() OVER (ORDER BY patrimonio_liquido DESC NULLS LAST, cnpj)
            FROM ${tabela("gold", "dim_fundo")}
           WHERE NOT coalesce(exclusivo, false) AND dias_resgate IS NOT NULL AND patrimonio_liquido IS NOT NULL
+       ),
+       todos AS (
+         SELECT *, concat_ws(' ', nome_busca, codigo) AS alvo
+           FROM (SELECT * FROM titulos UNION ALL SELECT * FROM fiis UNION ALL SELECT * FROM acoes UNION ALL SELECT * FROM fundos)
        )
-       SELECT classe, texto, titulo, nome, info, vencimento, taxa, dy, pl, dias, marca1, marca2
-         FROM (SELECT * FROM titulos UNION ALL SELECT * FROM fiis UNION ALL SELECT * FROM acoes UNION ALL SELECT * FROM fundos)
-        ORDER BY rn, ordem_classe
+       SELECT classe, texto, titulo, nome, info, vencimento, taxa, dy, pl, dias, marca1, marca2,
+              ${filtro ? "nome_busca = :completo OR codigo = :completo" : "false"} AS exato
+         FROM todos
+        ${filtro ? `WHERE ${filtro.onde}` : ""}
+        ORDER BY ${filtro ? `exato DESC, ${filtro.pontos} DESC,` : ""} rn, ordem_classe
         LIMIT ${TAMANHO_PAGINA + 1} OFFSET ${offset}`,
+      filtro ? { ...filtro.parametros, completo } : {},
     );
     // Uma linha a mais só para saber se existe a próxima página.
     guardado = {
       itens: linhas.slice(0, TAMANHO_PAGINA).map((l) => ({ texto: l.texto, titulo: l.titulo, classe: l.classe, descricao: descrever(l), logo: logoDe(l) })),
       temMais: linhas.length > TAMANHO_PAGINA,
+      exato: Boolean(linhas[0]?.exato),
       expiraEm: Date.now() + VALIDADE_MS,
     };
-    cache.set(pagina, guardado);
+    if (cache.size >= MAXIMO_NO_CACHE) cache.delete(cache.keys().next().value!);
+    cache.set(chave, guardado);
   }
 
-  return { itens: guardado.itens, proxima: guardado.temMais && pagina + 1 < MAXIMO_PAGINAS ? pagina + 1 : null };
+  return {
+    itens: guardado.itens,
+    proxima: guardado.temMais && pagina + 1 < MAXIMO_PAGINAS ? pagina + 1 : null,
+    exato: guardado.exato,
+  };
 }

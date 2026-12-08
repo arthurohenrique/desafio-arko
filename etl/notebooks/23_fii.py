@@ -15,7 +15,8 @@
 # MAGIC
 # MAGIC **Tipo do FII** (parâmetro `fii_tipo_pct_minimo`, padrão 50% do total investido):
 # MAGIC `TIJOLO` se imóveis dominam, `DESENVOLVIMENTO` se a maior parte dos imóveis está em construção ou é para venda,
-# MAGIC `PAPEL` se CRI, LCI e similares dominam, `FOF` se cotas de outros FIIs dominam, `AGRO` se o segmento é agro,
+# MAGIC `PAPEL` se CRI, LCI e similares dominam, `FOF` se cotas de outros FIIs dominam, `AGRO` se o cadastro da CVM
+# MAGIC registra o fundo como FIAGRO ou se o segmento é agro (o tipo AGRO vem antes dos outros),
 # MAGIC `HIBRIDO` nos demais casos.
 # MAGIC
 # MAGIC **Estado de cada imóvel:** sigla de UF encontrada no endereço (texto livre). Imóveis sem sigla reconhecível
@@ -216,7 +217,12 @@ em_desenvolvimento = (
 pct_desenvolvimento = (em_desenvolvimento / F.when(F.col("imoveis") > 0, F.col("imoveis"))).cast("double")
 
 tipo = (
-    F.when(F.lower(F.coalesce("segmento", F.lit(""))).contains("agro"), "AGRO")
+    # Agro: pelo tipo regulatório no cadastro da CVM (FIAGRO) ou pelo segmento informado no informe mensal.
+    # Os Fiagros declaram segmento "Outros" e carteira de CRA, então sem o cadastro pareceriam FII de papel.
+    F.when(
+        (F.col("tipo_fundo_cvm") == "FIAGRO") | F.lower(F.coalesce("segmento", F.lit(""))).contains("agro"),
+        "AGRO",
+    )
     .when((pct_imoveis >= PCT_TIPO) & (pct_desenvolvimento >= PCT_TIPO), "DESENVOLVIMENTO")
     .when(pct_imoveis >= PCT_TIPO, "TIJOLO")
     .when(pct_papel >= PCT_TIPO, "PAPEL")
@@ -242,14 +248,16 @@ gestao = (
     .agg(
         F.first("gestor_nome", ignorenulls=True).alias("gestor_nome"),
         F.first("administrador_nome", ignorenulls=True).alias("administrador_nome"),
+        # FIAGRO quando alguma classe do fundo é registrada como Fiagro (regra 4.5: agro fica de fora).
+        F.max(F.when(F.col("tipo_fundo") == "FIAGRO", "FIAGRO")).alias("tipo_fundo_cvm"),
     )
 )
 
 dim_fii = (
-    mensal_atual.withColumn("tipo", tipo)
+    mensal_atual.join(gestao, "cnpj", "left")
+    .withColumn("tipo", tipo)
     .join(imoveis_renda, "cnpj", "left")
     .join(inquilinos, "cnpj", "left")
-    .join(gestao, "cnpj", "left")
     .select(
         "ticker",
         "cnpj",

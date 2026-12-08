@@ -7,6 +7,7 @@
  * tabelas do Databricks.
  */
 
+import { corrigirVocabulario } from "./aproximacao";
 import type { Classe, Indexador, Interpretacao } from "./tipos";
 
 /** Minúsculas, sem acento e com espaços simples. Mantém %, +, / e números. */
@@ -50,6 +51,8 @@ const TIPOS_PRODUTO: TipoProduto[] = [
   { padrao: /\bcra\b/, produto: "CRA", classe: "CREDITO_PRIVADO", isento: true },
   { padrao: /\bfii\b|fundo imobiliario|fundo de investimento imobiliario/, produto: "FII", classe: "FII" },
   { padrao: /\bfundos?\b|\bfic\b|\bfif\b|\bfidc\b|\bfip\b|\bmultimercado\b/, produto: "FUNDO", classe: "FUNDO" },
+  // "ação Vale", "ações do Itaú": a busca procura o nome entre as ações listadas.
+  { padrao: /\bac(ao|oes)\b/, produto: "ACAO", classe: "ACAO" },
 ];
 
 /** Tipos de título do Tesouro, como aparecem em `config.titulos_publicos_tipos`. */
@@ -69,14 +72,16 @@ const PALAVRAS_GENERICAS = new Set([
   "aa", "cdi", "di", "ipca", "pre", "prefixado", "pos", "pos-fixado", "fixado", "selic", "taxa", "juros",
   "rendimento", "rende", "resgate", "imediato", "isento", "ir", "investimento", "aplicacao", "titulo",
   "meses", "mes", "dias", "dia", "d", "cdb", "lci", "lca", "lc", "lig", "rdb", "fundo", "fundos", "fii", "fic",
-  "fif", "fi", "cri", "cra", "debenture", "debentures", "incentivada", "tesouro",
+  "fif", "fi", "cri", "cra", "debenture", "debentures", "incentivada", "tesouro", "acao", "acoes",
+  "imobiliario", "imobiliarios", "investimentos", "ticker", "empresa", "companhia",
 ]);
 
 const ANO_ATUAL_MIN = 2000;
 
 /** Interpreta o texto. `hoje` (ISO) define o que é prazo em anos e vencimento futuro. */
 export function interpretar(texto: string, hoje: string): Interpretacao {
-  const n = normalizar(texto);
+  // Erros de digitação nas palavras de tipo ("tesoro", "debentur") são corrigidos e avisados.
+  const { texto: n, correcoes } = corrigirVocabulario(normalizar(texto));
   const removidos: RegExp[] = [];
   const registrar = (padrao: RegExp) => removidos.push(padrao);
 
@@ -234,5 +239,6 @@ export function interpretar(texto: string, hoje: string): Interpretacao {
     cnpj,
     tesouro,
     nomesCandidatos,
+    correcoes,
   };
 }

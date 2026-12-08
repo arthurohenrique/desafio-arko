@@ -63,4 +63,5 @@ const inteiroDoAmbiente = (nome: string, padrao: number) => {
 /** Limites das rotas. Ajustáveis por variável de ambiente, sem mudar código. */
 export const limiteAnalise = criarLimitador({ maximo: inteiroDoAmbiente("LIMITE_ANALISES_POR_MINUTO", 20), janelaMs: 60_000 });
 export const limiteWarmup = criarLimitador({ maximo: 6, janelaMs: 60_000 });
-export const limiteExemplos = criarLimitador({ maximo: 60, janelaMs: 60_000 });
+// Os cards filtram enquanto a pessoa digita: mais folga que a análise.
+export const limiteExemplos = criarLimitador({ maximo: 120, janelaMs: 60_000 });

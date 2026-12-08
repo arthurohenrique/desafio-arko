@@ -21,3 +21,4 @@ fii_tipo_pct_minimo,0.5,numero,4.5,"Classificação do FII (ETL): participação
 acao_roe_min,0.10,numero,4.6,"Qualidade do ativo: retorno sobre o patrimônio mínimo no último exercício"
 acao_segmentos_gestao,"[""Novo Mercado"",""Nível 2 de Governança Corporativa""]",json,4.6,"Qualidade da gestão: segmentos de listagem com governança diferenciada"
 acao_pl_max,15,numero,4.6,"Preço pago: preço/lucro máximo"
+rv_prazo_minimo_anos,5,numero,4.1,"Renda variável só para prazos acima deste, em anos (nunca para objetivo de 1 a 5 anos)"

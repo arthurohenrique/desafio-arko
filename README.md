@@ -35,12 +35,17 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 | Entrada | Como é encontrada |
 | --- | --- |
 | Ticker (`HGLG11`, `PETR4`) | `gold.dim_fii` ou `gold.dim_acao`, pelo ticker |
-| Nome de empresa ou FII sem ticker (`Petrobras`) | nome normalizado em `dim_acao`/`dim_fii` (todas as palavras); entre ações, a ON |
+| Nome de empresa ou FII sem ticker (`Petrobras`, `ação Vale`, `FII Kinea Rendimentos`) | nome normalizado em `dim_acao`/`dim_fii`, com casamento aproximado; "ação" ou "FII" no texto restringe a busca; entre ações, a ON |
 | CNPJ de fundo | `gold.dim_fundo`, pelo CNPJ |
-| Nome de fundo (`fundo XP Crédito Privado`) | todas as palavras no nome, só fundos abertos ao público; prefere os que informam o prazo de resgate e, entre eles, o maior. A resposta avisa quantos foram encontrados |
-| Emissor de CDB/LCI/LCA | apelido em `gold.emissor_apelido` (ex.: "itau", "banco do brasil"); senão, o nome precisa abrir o nome da instituição no IF.data ("inter" → "BANCO INTER S.A.") |
+| Nome de fundo (`fundo XP Crédito Privado`, ou o nome completo) | casamento aproximado no nome, só fundos abertos ao público; o nome completo igual vem primeiro, depois os que casam mais palavras exatas, os que informam o prazo de resgate e o maior. A resposta avisa quantos foram encontrados |
+| Emissor de CDB/LCI/LCA | apelido em `gold.emissor_apelido` (ex.: "itau", "banco do brasil"); senão, o nome precisa abrir o nome da instituição no IF.data ("inter" → "BANCO INTER S.A."); por último, aproximado ("bradeco" → Bradesco) |
 | Tesouro | tipo + ano do nome em `gold.dim_titulo_publico`; sem o ano, a resposta lista os anos à venda |
-| Debênture, CRI, CRA | nome da empresa em `gold.dim_acao` (valor de mercado) |
+| Debênture, CRI, CRA | nome da empresa em `gold.dim_acao` (valor de mercado), com casamento aproximado |
+
+**Erros de digitação, acentos e letras faltando** ([D-025](docs/decisoes.md#d-025--busca-tolerante-a-erro)):
+- **Nomes** (empresas, FIIs, fundos, emissores): cada palavra digitada casa com o nome se for igual (3 pontos), se for o começo de uma palavra do nome, com letras faltando no fim (2), ou se diferir em até 1 letra (5 a 7 letras) ou 2 (8 ou mais) (1); vence a maior pontuação. Acentos e maiúsculas não importam. Funções do próprio SQL do Databricks (`levenshtein`, `startswith`).
+- **Palavras de tipo** (tesouro, debênture, imobiliário, liquidez, vencimento…): corrigidas no parser com até 1 erro ("tesoro" → "tesouro").
+- **Resposta honesta:** quando o nome não casou exato, a resposta diz como entendeu ("Não achei "petrobas" exatamente; entendi como PETROBRAS (PETR3)"); correções de tipo também são avisadas. Sem candidato próximo, a resposta continua sendo "não encontrei".
 
 ### Design system
 
@@ -50,7 +55,7 @@ Baseado no [Apple Human Interface Guidelines](https://developer.apple.com/design
   - No modo claro, o azul de destaque e as cores dos vereditos (verde, laranja, vermelho) são mais escuros que as variantes de contraste aumentado do HIG: o texto de 12 px sobre o fundo suave dos selos precisa de pelo menos 4,5:1, o que o axe confere nos testes.
   - O `secondaryLabel` ficou um pouco mais escuro que o do HIG (opacidade 0,72 em vez de 0,6) pelo mesmo motivo.
 - **Tipografia:** escala do Dynamic Type do iOS no tamanho padrão (Large Title 34, Title 1 28 … Caption 2 11), em `rem`, para acompanhar o zoom do navegador. Usa a fonte do sistema, que é a SF nos aparelhos Apple.
-- **Estrutura:** uma barra fina no topo, com o nome do app e links para Regras, Dados e Auditoria, e o conteúdo numa coluna central. A análise é a única tarefa principal, então ocupa a tela; as outras áreas são consultas de apoio. O material translúcido fica só na barra e vira opaco com `prefers-reduced-transparency`.
+- **Estrutura:** uma barra fina no topo, com Voltar e Avançar (chevrons sem borda, como na barra de ferramentas do Safari, desabilitados quando não há para onde ir), o ícone e o nome do app e o link para a Auditoria, e o conteúdo numa coluna central. A análise é a única tarefa principal, então ocupa a tela; a Auditoria é uma consulta de apoio. O material translúcido fica só na barra e vira opaco com `prefers-reduced-transparency`.
 - **Componentes** ([web/components/ui](web/components/ui)):
   - campo de busca;
   - lista agrupada com separadores recuados;
@@ -78,9 +83,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 
 | Tela | O que mostra | De onde lê |
 | --- | --- | --- |
-| Analisar | Exemplos em cards: os do enunciado e, com rolagem infinita, títulos, FIIs, ações e fundos reais da base ([D-023](docs/decisoes.md#d-023--exemplos-com-rolagem-infinita)). Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses, gráfico e as tabelas consultadas. A consulta fica na URL (`/?q=HGLG11`) | `POST /api/analisar` e `GET /api/exemplos` (Databricks) |
-| Regras | Como cada efeito pesa no veredito, a ordem de alocação, as 35 regras por seção (com a condição em JSON Logic) e os parâmetros | `config.regras`, `config.parametros`, `config.objetivos` |
-| Dados | Resultado das checagens de qualidade da última execução, última coleta de cada fonte e as tabelas de cada camada com o comentário gravado pelo ETL | `ops.dq_resultados`, `bronze.coleta_manifesto`, `information_schema.tables` |
+| Analisar | Exemplos em cards: os do enunciado e, com rolagem infinita, títulos, FIIs, ações e fundos reais da base ([D-023](docs/decisoes.md#d-023--exemplos-com-rolagem-infinita)). Ao digitar, os cards se filtram pelos ativos da base que casam com o texto; o Enter analisa direto texto com características ou nome exato e, com nome só parecido, espera a escolha de um card ([D-026](docs/decisoes.md#d-026--cards-filtrados-ao-digitar-e-regra-do-enter)). Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses, gráfico e as tabelas consultadas. O endereço fica sempre limpo (só o domínio): a consulta vai no estado do histórico da aba, e Voltar, Avançar e recarregar reabrem a análise. Para abrir uma análise de fora (auditoria), usa-se `/?q=...`, que a tela troca por `/` na hora ([web/lib/url.ts](web/lib/url.ts)) | `POST /api/analisar` e `GET /api/exemplos` (Databricks) |
 | Auditoria | As últimas 100 análises, com veredito, regras decisivas e tempo de resposta; um toque refaz a análise | Supabase, tabela `consultas` |
 
 ## Estrutura do repositório
@@ -119,7 +122,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 | 3 | Motor de regras em TypeScript, com testes | concluída |
 | 4 | Backend Next.js lendo do Databricks | concluída (auditoria aguarda o projeto Supabase) |
 | 5 | Design system baseado no Apple HIG | concluída |
-| 6 | Telas: análise, auditoria, regras, dados | concluída (login e deploy aguardam Supabase e token do Databricks) |
+| 6 | Telas: análise e auditoria | concluída (login e deploy aguardam Supabase e token do Databricks) |
 | 7 | Robustez: testes e2e, acessibilidade, limite de requisições | concluída |
 | 8 | Entrega: README final, vídeo, apresentação | pendente |
 
@@ -167,7 +170,7 @@ E2E_URL=https://<url-publicada> pnpm e2e # contra o ambiente publicado
 | Arquivo | O que cobre |
 | --- | --- |
 | [e2e/analise.spec.ts](web/e2e/analise.spec.ts) | Rolagem infinita dos exemplos (carga e falha), os quatro exemplos do enunciado (veredito, objetivo, regra decisiva, fundamentos, DY, gráfico), ativo desconhecido, gráfico pelo teclado, URL e voltar, erro do Databricks com "tentar de novo", limite de requisições, validação da API |
-| [e2e/paginas.spec.ts](web/e2e/paginas.spec.ts) | Regras, Dados e Auditoria; navegação; nenhuma tela com rolagem horizontal (desktop e celular) |
+| [e2e/paginas.spec.ts](web/e2e/paginas.spec.ts) | Auditoria; barra do topo, título, Voltar e Avançar; nenhuma tela com rolagem horizontal (desktop e celular) |
 | [e2e/acessibilidade.spec.ts](web/e2e/acessibilidade.spec.ts) | axe (WCAG 2.1 AA) em todas as telas e em dois resultados completos, no claro e no escuro, com o conteúdo recolhido aberto |
 
 ### ETL do zero
@@ -329,6 +332,7 @@ O script lista os tickers de `gold.dim_acao` e `gold.dim_fii`, baixa cada ícone
 | `ticker/*.svg` (ações, FIIs, BDRs e bancos listados) | [icons.brapi.dev](https://brapi.dev), API pública brasileira, não oficial | Não declarada pela fonte |
 | `petrobras`, `inter`, `xp`, `tesouro-nacional`, `sicredi`, `sicoob`, `c6`, `bv`, `agibank`, `spx`, `bnp`, `brookfield` | [Wikimedia Commons](https://commons.wikimedia.org) | Domínio público (logotipos simples) |
 | `patria`, `safra`, `daycoval`, `opportunity`, `arx`, `mapfre`, `sparta`, `atmos` | Sites oficiais das empresas | Marca da empresa |
+| `public/marca/arko.png`, `app/icon.png`, `app/apple-icon.png` (favicon e ícone da barra do topo) | Favicon de [arkoconsultoria.com](https://arkoconsultoria.com/) | Marca da Arko |
 
 Todos são marcas registradas das empresas, usadas só para identificar o ativo. Onde a parte monocromática de um logotipo sumiria num dos temas, há uma versão `-escuro` (ou `-claro`) com essa parte invertida, como as marcas usam sobre fundo escuro.
 
@@ -336,8 +340,27 @@ Todos são marcas registradas das empresas, usadas só para identificar o ativo.
 
 As decisões tomadas onde o enunciado não define estão em [docs/decisoes.md](docs/decisoes.md).
 
-## Seções a completar
+## O que ficou de fora
 
-O enunciado pede estas seções no README final. Cada uma é preenchida na fase indicada.
+**Da filosofia (seção 4)**
 
-- **O que ficou de fora:** Fase 8.
+- **Regras de carteira:** 70% renda fixa e 30% renda variável (4.1), 40% pós, 40% IPCA+ e 20% pré (4.3) e "a carteira nunca tem menos de 50% em tijolo" (4.5) são regras sobre a carteira inteira. A plataforma avalia um ativo por vez e não conhece a carteira do cliente, então essas proporções não viram veto: o FII de papel ou híbrido sai "recomenda com condição" lembrando o limite de 50% em tijolo ([D-018](docs/decisoes.md)).
+- **Previdência e dólar** (4.1, itens 4 e 5): não são classes analisadas; a ordem de alocação aparece como objetivo e "nenhum objetivo" quando o ativo não cabe em nenhum dos outros.
+- **"Quem está começando fica só em renda fixa"** (4.1): depende do cliente, que a plataforma não conhece; não entra na análise. **"O título é levado até o vencimento"** (4.3) aparece como texto na resposta do varal de vencimentos, não como regra que decide.
+- **Ações:** os três filtros (qualidade do ativo → gestão → preço) usam o que a base pública tem: lucro nos últimos exercícios e ROE (DFP da CVM), segmento de listagem com governança diferenciada e P/L. Não há análise qualitativa de gestão além da governança.
+
+**Dos dados**
+
+- **CDB, LCI, LCA e debêntures** não têm base pública: as características saem do texto digitado e o emissor é cruzado com o IF.data (bancos) ou com as companhias abertas (debêntures), como o enunciado permite. O gráfico desses produtos é uma **simulação** da taxa digitada sobre o CDI e o IPCA reais, marcada como simulação na tela.
+- **IFIX:** sem fonte pública gratuita do índice; o benchmark dos FIIs é o ETF XFIX11, que replica o IFIX ([D-007](docs/decisoes.md)).
+- **Cotações de ações e FIIs** vêm da API de gráficos do Yahoo Finance (5 anos), não de uma fonte oficial da B3; ativos sem cotação ficam fora dos exemplos e da busca por nome.
+- **Fiagros** só são reconhecidos como "agro" pelo cadastro de fundos da CVM; um Fiagro fora desse cadastro seria classificado pela composição da carteira.
+
+**Da plataforma**
+
+- **Login:** não implementado. A plataforma é aberta (o enunciado só pede usuário de teste "se ela pedir login"), então não há usuário de teste.
+- **Auditoria** (diferencial): grava e lista as consultas no Supabase quando `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` estão configurados; sem eles, a tela explica que está desligada e a análise segue normalmente.
+- **Endereço da análise:** a URL fica só no domínio (a consulta vai no histórico da aba, [web/lib/url.ts](web/lib/url.ts)); dá para voltar, avançar e recarregar, mas não para compartilhar o link de uma análise.
+- **Limite de requisições** em memória, por instância do servidor ([D-022](docs/decisoes.md)); um limite global pediria um Redis.
+- **Busca:** palavras de até 4 letras com erro de digitação ("cbd") não são corrigidas, para não trocar um nome curto por outro ([D-025](docs/decisoes.md)).
+- **Logos** dos ativos: parte vem de uma fonte não oficial (icons.brapi.dev); marcas sem logo em fonte aberta ficam com o ícone da classe ([D-024](docs/decisoes.md)). São só apresentação: nenhum dado mostrado sai desses arquivos.

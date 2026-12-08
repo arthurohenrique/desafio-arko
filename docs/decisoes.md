@@ -264,8 +264,8 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 - **Cores:** ativo azul (`#1E6EF4` no claro, `#409CFF` no escuro) e benchmark cinza (`#6C6C70` e `#7C7C80`). No validador de paleta, passam em separação para daltonismo (ΔE ≥ 18), separação normal (ΔE ≥ 19) e contraste (≥ 3:1). O cinza reprova de propósito no piso de saturação: ele é o tom de "fundo" da ênfase, não uma cor de categoria. O cinza do escuro foi escurecido em relação ao `systemGray` do HIG porque o claro ficava a ΔE 13 do azul.
 - **Regras na resposta:** as que decidiram ficam abertas, com a alternativa ao lado da regra violada; as demais ficam recolhidas em "Outras regras avaliadas", para o veredito não se perder entre 15 linhas.
 - **Ativo não identificado** usa a mesma tela de resultado: o motor responde "não recomenda" e diz o que faltou, em vez de uma tela de erro.
-- **Sem barra lateral:** o enunciado não define navegação. A tela inicial é só a pergunta, a busca e exemplos; Regras, Dados e Auditoria ficam como links numa barra fina no topo. Barra lateral e barra de abas davam a quatro áreas o mesmo peso, quando só uma é a tarefa principal.
-- **Regras, Dados e Auditoria** são componentes de servidor com `Suspense`: o cabeçalho sai pré-renderizado e o conteúdo chega do Databricks (ou do Supabase) em streaming, com esqueleto no lugar.
+- **Sem barra lateral:** o enunciado não define navegação. A tela inicial é só a pergunta, a busca e exemplos; as áreas de apoio ficam como links numa barra fina no topo (hoje só a Auditoria; ver D-027). Barra lateral e barra de abas davam a quatro áreas o mesmo peso, quando só uma é a tarefa principal.
+- **A Auditoria** é componente de servidor com `Suspense`: o cabeçalho sai pré-renderizado e o conteúdo chega do Databricks (ou do Supabase) em streaming, com esqueleto no lugar.
 
 ## D-022 · Robustez: limite de requisições e testes de ponta a ponta
 
@@ -293,7 +293,7 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 - **Mosaico estável:** os cards vão para colunas fixas (card n na coluna n mod colunas). Com colunas CSS, cada carga nova redistribuiria tudo e os cards já vistos pulariam de lugar.
 - **Acessível:** um botão "Carregar mais exemplos" fica no fim da lista; o `IntersectionObserver` o aciona sozinho ao rolar, e quem usa teclado aperta o botão. O total carregado é anunciado ao leitor de tela; falha mostra "Tentar de novo".
 - **Logos:** cada card vem da API com o logo já resolvido (ticker, gestora, emissor ou Tesouro; ver D-024); sem marca conhecida, o ícone da classe.
-- **Fundos** entram pelo CNPJ (o texto que vai para a busca), com o nome como título do card: o nome sozinho pode casar com vários fundos.
+- **Fundos** entram pelo nome (o texto que vai para a busca): a busca põe primeiro o fundo cujo nome completo é igual ao digitado, então o card abre exatamente aquele fundo, sem precisar de CNPJ.
 
 ## D-024 · Logos dos ativos
 
@@ -309,3 +309,56 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 - **Sem logo inventado:** marca não encontrada fica com o ícone da classe. Kapitalo, Absolute, Icatu e Oliveira Trust não têm logo em fonte aberta; o da Regia só existe em versão branca e foi descartado.
 - **Cobertura:** 90% das ações, 61% dos FIIs e 52% dos fundos abertos (86% do patrimônio).
 
+
+## D-025 · Busca tolerante a erro
+
+**Status:** aceita
+
+**Contexto:** o enunciado pede entrada livre, "como falaria com um assessor" (2.1), com `fundo XP Crédito Privado` entre os exemplos. A busca exigia cada palavra exata no nome, e os cards de fundo mandavam o CNPJ.
+
+**Decisão:**
+- **Nomes:** casamento aproximado palavra por palavra, no SQL do Databricks (`levenshtein`, `startswith`, `exists`): igual vale 3 pontos, começo de palavra (letras faltando no fim) 2, até 1 ou 2 letras diferentes 1. Palavras de até 4 letras só casam iguais ou como começo, para não trocar "vale" por outra empresa. Ordenação pela pontuação e, no empate, pelo critério que já existia (ação ON, maior valor de mercado, fundo que informa resgate, maior patrimônio).
+- **Palavras de tipo:** corrigidas no parser com no máximo 1 erro e só para uma única palavra mais próxima do vocabulário. Com 2 erros, "rendimento" virava "vencimento"; palavras comuns em nomes ficam protegidas.
+- **"ação" e "FII" no texto** restringem a busca à classe; antes, "ação Vale" não procurava pelo nome.
+- **Honestidade:** casamento aproximado ou palavra corrigida sempre aparece nos avisos ("Não achei "petrobas" exatamente; entendi como PETROBRAS (PETR3). Se não for este, digite o ticker."). Sem candidato próximo, a resposta continua "não encontrei", como exige o item de ativo desconhecido.
+- **Nada por ativo:** a tolerância é genérica (distância de edição contra os nomes da base e o vocabulário de produtos), sem lista de apelidos de ativos (2.2).
+- **Cards de fundo** mandam o nome, não o CNPJ; o nome completo igual tem prioridade, então o card abre exatamente aquele fundo.
+
+**Limitação:** palavras curtas com erro (até 4 letras, como "cbd") não são corrigidas, e dois erros numa palavra de tipo também não.
+
+## D-026 · Cards filtrados ao digitar e regra do Enter
+
+**Status:** aceita (escolhida com o usuário)
+
+**Pedido:** filtrar os cards enquanto a pessoa digita e, se o texto não for um nome exato, não pular para a análise, esperando o clique num card.
+
+**Confronto com o desafio:** esperar sempre o card quebraria a entrada livre (2.1). Os exemplos do enunciado (`CDB Banco Inter 110% CDI liquidez diária`) não são ativos da base; para CDB, LCI e debênture a plataforma "extrai as características do texto digitado" (seção 3). Um ativo desconhecido também precisa de resposta honesta (item de ativo desconhecido). Nenhum desses teria card.
+
+**Decisão (regra mista):**
+- **Ao digitar** (a partir de 2 letras, 300 ms depois da última tecla): os cards mostram só os ativos da base cujo nome ou ticker casa com o texto, com a mesma tolerância da busca (D-025) e começo de palavra a partir de 2 letras; a rolagem infinita continua dentro do filtro (`GET /api/exemplos?busca=`).
+- **Enter:**
+  - texto com características (tipo, taxa, ticker, CNPJ: o parser reconhece a classe): analisa direto;
+  - nome exato de um ativo da base: analisa direto;
+  - nome só parecido: não analisa; mostra os cards e o aviso "Não achei um ativo chamado …";
+  - nada parecido na base: analisa, e a resposta diz que não encontrou.
+- Depois de uma análise, digitar outra coisa volta aos cards filtrados.
+
+## D-027 · Sem as telas Regras e Dados
+
+**Status:** aceita (pedido do usuário)
+
+**Contexto:** as telas Regras (regras e parâmetros lidos de `config.regras`) e Dados (checagens de qualidade, coletas e tabelas) não são pedidas pelo enunciado. Ele pede as regras "como dado ou configuração" (é sobre onde ficam, não sobre uma tela) e checagens de qualidade no ETL, que os avaliadores conferem no próprio Databricks pelo convite ao workspace. Só a auditoria aparece, e como diferencial.
+
+**Decisão:** remover as duas telas, os links da barra e o código que só elas usavam (`lib/dados/painel.ts`), para a plataforma ficar enxuta. Nada obrigatório muda: as regras continuam em `config.regras` e `config.parametros`, a análise continua citando as regras que decidiram, e as checagens continuam em `ops.dq_resultados`, no Job do ETL.
+
+
+## D-028 · Ajustes da verificação contra o enunciado
+
+**Status:** aceita
+
+**Contexto:** verificação completa do site contra o enunciado, com ativos reais de cada regra.
+
+**Decisões:**
+- **Fiagros são "agro" (4.5).** O informe mensal da CVM não marca Fiagro, e eles declaram segmento "Outros" com carteira de CRA, então eram classificados como FII de papel (AAZQ11 saía "recomenda com condição"). O cadastro de fundos da CVM registra a classe como `FIAGRO`; o ETL passa a usar esse tipo regulatório para classificar o FII como `AGRO`, e a regra de veto que já existia vale para eles. É uma característica do ativo, não uma lista de tickers.
+- **Renda variável com objetivo de 1 a 5 anos é vetada (4.1).** A regra estava cadastrada só como informativa e sempre "passava": "PETR4 para um objetivo em 3 anos" saía "recomenda, aposentadoria". Agora é veto quando a pessoa informa um prazo e ele não passa de `rv_prazo_minimo_anos` (5, em `config.parametros`); sem prazo informado, a regra não se aplica. A mudança foi só nos dados (`regras.json` e `parametros.csv`), sem mexer no motor.
+- **"Fundo DI" prefere fundos referenciados DI.** "fundo DI Itaú liquidez diária" escolhia o maior fundo Itaú de qualquer tipo; quando o texto diz "DI" ou "referenciado", a busca põe os referenciados DI na frente.

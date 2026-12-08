@@ -80,6 +80,8 @@ export interface Interpretacao {
   tesouro: { tipo: string; indexador: Indexador; jurosSemestrais: boolean } | null;
   /** Textos candidatos a nome do emissor ou do fundo, do mais específico ao mais genérico. */
   nomesCandidatos: string[];
+  /** Palavras de tipo corrigidas (erro de digitação), para a resposta avisar. */
+  correcoes: { de: string; para: string }[];
 }
 
 /** Dados do Databricks que a camada de busca encontrou para o ativo (colunas do gold). */

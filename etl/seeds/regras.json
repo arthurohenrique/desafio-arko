@@ -810,15 +810,26 @@
       "FII",
       "ACAO"
     ],
-    "efeito": "informa",
-    "prioridade": 50,
+    "efeito": "veta",
+    "prioridade": 5,
     "aplica_se": true,
-    "requer": [],
+    "requer": [
+      "prazo_anos"
+    ],
     "se_faltar_dado": "ignora",
-    "passa": true,
-    "mensagem_ok": "Serve só a objetivos de longo prazo; nunca a objetivos de 1 a 5 anos.",
-    "mensagem_falha": "",
-    "alternativa": ""
+    "passa": {
+      ">": [
+        {
+          "var": "prazo_anos"
+        },
+        {
+          "var": "param.rv_prazo_minimo_anos"
+        }
+      ]
+    },
+    "mensagem_ok": "Prazo de {prazo_anos} anos: longo o bastante para renda variável.",
+    "mensagem_falha": "Objetivo em {prazo_anos} anos: renda variável nunca entra para objetivo de 1 a {param.rv_prazo_minimo_anos} anos.",
+    "alternativa": "Para esse prazo, renda fixa: Tesouro ou CDB de banco grande com vencimento perto da data do objetivo."
   },
   {
     "id": "obj-reserva-cdb",

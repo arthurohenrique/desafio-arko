@@ -14,6 +14,7 @@ import { SeloVeredito, type ValorVeredito } from "@/components/ui/SeloVeredito";
 import { ultimasConsultas } from "@/lib/dados/auditoria";
 import { dataHora, formatarNumero } from "@/lib/formato";
 import { logoDoAtivo } from "@/lib/logos";
+import { linkDaConsulta } from "@/lib/url";
 
 export const metadata: Metadata = { title: "Auditoria" };
 
@@ -60,7 +61,7 @@ async function ListaConsultas() {
         {consultas.map((c) => (
           <li key={c.id} className="linha pl-4">
             <Link
-              href={`/?q=${encodeURIComponent(c.texto)}`}
+              href={linkDaConsulta(c.texto)}
               className="flex min-h-alvo flex-col gap-1 border-separador py-3 pr-4 hover:bg-preenchimento-3 [.linha+.linha>&]:border-t"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">

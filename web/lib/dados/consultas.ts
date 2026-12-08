@@ -60,6 +60,8 @@ export interface LinhaInstituicao {
   nome: string;
   segmento_prudencial: string | null;
   tipo_instituicao: string | null;
+  /** Achada com erro de digitação (o nome digitado não casou exato): a resposta avisa. */
+  aproximado?: boolean;
 }
 
 /** Normaliza como `normalizar_nome` do ETL: minúsculas, sem acento, só letras, números e espaço. */
@@ -71,6 +73,39 @@ export function normalizarNome(texto: string): string {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+/**
+ * Casamento aproximado de nome, palavra por palavra. Cada palavra digitada precisa aparecer no nome:
+ * igual (3 pontos), como começo de uma palavra do nome, com letras faltando no fim (2 pontos), ou com
+ * erro de digitação de até 1 letra (5 a 7 letras) ou 2 (8 ou mais) (1 ponto). Palavras de até 4 letras
+ * só casam iguais ou como começo, para "vale" não virar "vile". Os resultados vêm ordenados pelos pontos;
+ * `maximo` é a pontuação de um casamento exato (quando os pontos ficam abaixo, a resposta avisa).
+ */
+export function casamentoAproximado(coluna: string, palavras: string[], prefixo = "p", inicioMinimo = 4) {
+  const partes = palavras.map((p, i) => {
+    const v = `:${prefixo}${i}`;
+    const k = p.length >= 8 ? 2 : p.length >= 5 ? 1 : 0;
+    const exato = `${coluna} RLIKE concat('(^| )', ${v}, '( |$)')`;
+    // Na análise, começo de palavra só a partir de 4 letras; nos cards, que filtram enquanto a pessoa
+    // digita, a partir de 2 ("pe" já mostra Petrobras).
+    const inicio = p.length >= inicioMinimo ? `exists(split(${coluna}, ' '), x -> startswith(x, ${v}))` : "false";
+    const parecido = k ? `exists(split(${coluna}, ' '), x -> abs(length(x) - ${p.length}) <= ${k} AND levenshtein(x, ${v}) <= ${k})` : "false";
+    return {
+      condicao: `(${exato} OR ${inicio} OR ${parecido})`,
+      pontos: `CASE WHEN ${exato} THEN 3 WHEN ${inicio} THEN 2 WHEN ${parecido} THEN 1 ELSE 0 END`,
+    };
+  });
+  return {
+    onde: partes.map((p) => p.condicao).join(" AND "),
+    pontos: `(${partes.map((p) => p.pontos).join(" + ")})`,
+    maximo: 3 * palavras.length,
+    parametros: Object.fromEntries(palavras.map((p, i) => [`${prefixo}${i}`, p])),
+  };
+}
+
+/** Palavras de um nome digitado, prontas para a busca (normalizadas, sem repetição). */
+const palavrasDoNome = (nome: string, minimo: number, maximo: number) =>
+  [...new Set(normalizarNome(nome).split(" ").filter((p) => p.length >= minimo))].slice(0, maximo);
 
 /** Procura o emissor pelo apelido (ex.: "itau") e, se não achar, pelo nome como palavra inteira. */
 export async function buscarInstituicao(candidatos: string[]): Promise<LinhaInstituicao | null> {
@@ -104,6 +139,30 @@ export async function buscarInstituicao(candidatos: string[]): Promise<LinhaInst
       { nome },
     );
     if (porNome.length) return porNome[0];
+  }
+
+  // Última tentativa, com erro de digitação ("bradeco", "daycovl"): pelo apelido e pelo primeiro nome
+  // da instituição (sem "banco"), com até 1 letra diferente (5 a 7 letras) ou 2 (8 ou mais).
+  for (const nome of nomes.filter((n) => n.length >= 5 && !n.includes(" "))) {
+    const k = nome.length >= 8 ? 2 : 1;
+    const aproximado = await consultar<LinhaInstituicao>(
+      `SELECT cnpj_base, nome, segmento_prudencial, tipo_instituicao FROM (
+         SELECT i.cnpj_base, i.nome, i.segmento_prudencial, i.tipo_instituicao, levenshtein(a.apelido, :nome) AS d, 0 AS ordem, 0 AS tamanho
+           FROM ${tabela("gold", "emissor_apelido")} a
+           JOIN ${tabela("gold", "dim_instituicao_financeira")} i USING (cnpj_base)
+          WHERE levenshtein(a.apelido, :nome) <= ${k}
+         UNION ALL
+         SELECT cnpj_base, nome, segmento_prudencial, tipo_instituicao,
+                levenshtein(regexp_extract(nome_normalizado, '^(banco |bco )?([a-z0-9]+)', 2), :nome),
+                CASE WHEN tipo_instituicao LIKE 'Banco%' OR tipo_instituicao LIKE 'Caixa%' THEN 1 ELSE 2 END, length(nome)
+           FROM ${tabela("gold", "dim_instituicao_financeira")}
+          WHERE situacao = 'ATIVA'
+            AND levenshtein(regexp_extract(nome_normalizado, '^(banco |bco )?([a-z0-9]+)', 2), :nome) <= ${k}
+       ) ORDER BY d, ordem, tamanho
+       LIMIT 1`,
+      { nome },
+    );
+    if (aproximado.length) return { ...aproximado[0], aproximado: true };
   }
   return null;
 }
@@ -188,22 +247,32 @@ export async function buscarFundoPorCnpj(cnpj: string): Promise<LinhaFundo | nul
 }
 
 /**
- * Fundos cujo nome contém todas as palavras digitadas. Só os abertos ao público (não exclusivos);
- * entre eles, prefere os que informam o prazo de resgate e, depois, o de maior patrimônio.
+ * Fundos pelo nome, com casamento aproximado (letra faltando, acento, erro de digitação). Só os abertos
+ * ao público (não exclusivos). O nome completo digitado igual ao do fundo vem primeiro; depois, os que
+ * casam mais palavras de forma exata; entre eles, os que informam o prazo de resgate e o de maior
+ * patrimônio. `exato` diz se todas as palavras casaram sem aproximação.
  */
-export async function buscarFundosPorNome(nome: string): Promise<{ escolhido: LinhaFundo | null; total: number }> {
-  const palavras = normalizarNome(nome).split(" ").filter((p) => p.length >= 2).slice(0, 6);
-  if (!palavras.length) return { escolhido: null, total: 0 };
-  const condicoes = palavras.map((_, i) => `nome_normalizado RLIKE concat('(^| )', :p${i}, '( |$)')`).join(" AND ");
-  const linhas = await consultar<LinhaFundo & { total: number }>(
-    `SELECT ${COLUNAS_FUNDO}, count(*) OVER () AS total
+export async function buscarFundosPorNome(
+  nome: string,
+  nomeCompleto = nome,
+  /** O texto pediu um fundo DI ("fundo DI Itaú"): prefere os referenciados DI. */
+  preferirDi = false,
+): Promise<{ escolhido: LinhaFundo | null; total: number; exato: boolean }> {
+  const palavras = palavrasDoNome(nome, 2, 8);
+  if (!palavras.length) return { escolhido: null, total: 0, exato: false };
+  const busca = casamentoAproximado("nome_normalizado", palavras);
+  const linhas = await consultar<LinhaFundo & { total: number; pontos: number }>(
+    `SELECT ${COLUNAS_FUNDO}, count(*) OVER () AS total, ${busca.pontos} AS pontos
        FROM ${tabela("gold", "dim_fundo")}
-      WHERE ${condicoes} AND NOT coalesce(exclusivo, false)
-      ORDER BY CASE WHEN dias_resgate IS NULL THEN 1 ELSE 0 END, patrimonio_liquido DESC NULLS LAST
+      WHERE ${busca.onde} AND NOT coalesce(exclusivo, false)
+      ORDER BY CASE WHEN nome_normalizado = :completo THEN 0 ELSE 1 END,
+               ${preferirDi ? "CASE WHEN coalesce(referenciado_di, false) THEN 0 ELSE 1 END," : ""} pontos DESC,
+               CASE WHEN dias_resgate IS NULL THEN 1 ELSE 0 END, patrimonio_liquido DESC NULLS LAST
       LIMIT 1`,
-    Object.fromEntries(palavras.map((p, i) => [`p${i}`, p])),
+    { ...busca.parametros, completo: normalizarNome(nomeCompleto) },
   );
-  return { escolhido: linhas[0] ?? null, total: linhas[0]?.total ?? 0 };
+  const escolhido = linhas[0] ?? null;
+  return { escolhido, total: escolhido?.total ?? 0, exato: escolhido ? escolhido.pontos >= busca.maximo : false };
 }
 
 // ---------------------------------------------------------------------------
@@ -288,44 +357,56 @@ export async function buscarPorTicker(
   return { fii: fiis[0] ?? null, acao: acoes[0] ?? null, dy: dys[0] ?? null };
 }
 
-/**
- * Ticker pelo nome da empresa ou do FII (quando a pessoa digita "Petrobras" em vez de "PETR4").
- * Todas as palavras precisam aparecer no nome; entre as ações, prefere a ON.
- */
-export async function buscarTickerPorNome(nome: string): Promise<string | null> {
-  const palavras = normalizarNome(nome).split(" ").filter((p) => p.length >= 3).slice(0, 4);
-  if (!palavras.length) return null;
-  const condicoes = palavras.map((_, i) => `nome_normalizado RLIKE concat('(^| )', :p${i}, '( |$)')`).join(" AND ");
-  const parametros = Object.fromEntries(palavras.map((p, i) => [`p${i}`, p]));
-  const linhas = await consultar<{ ticker: string }>(
-    `SELECT ticker FROM (
-       SELECT ticker, 0 AS ordem, CASE especie WHEN 'ON' THEN 0 WHEN 'PN' THEN 1 ELSE 2 END AS especie_ordem,
-              valor_mercado AS tamanho
-         FROM ${tabela("gold", "dim_acao")} WHERE ${condicoes} AND preco IS NOT NULL
-       UNION ALL
-       SELECT ticker, 1, 0, patrimonio_liquido FROM ${tabela("gold", "dim_fii")} WHERE ${condicoes}
-     ) ORDER BY ordem, tamanho DESC NULLS LAST, especie_ordem
-     LIMIT 1`,
-    parametros,
-  );
-  return linhas[0]?.ticker ?? null;
+export interface TickerAchado {
+  ticker: string;
+  nome: string;
+  /** Todas as palavras casaram iguais; senão a resposta avisa que a busca foi aproximada. */
+  exato: boolean;
 }
 
-/** Empresa listada pelo nome (para o emissor de debênture, CRI ou CRA). */
-export async function buscarEmpresa(nome: string): Promise<{ empresa: string; valor_mercado: number | null } | null> {
-  const palavras = normalizarNome(nome).split(" ").filter((p) => p.length >= 3).slice(0, 4);
+/**
+ * Ticker pelo nome da empresa ou do FII ("Petrobras", "petrobas", "kinea rendimentos"), com casamento
+ * aproximado. `classe` restringe a ações ou a FIIs quando o texto disse o tipo ("ação Vale"). Entre as
+ * ações da mesma empresa, prefere a ON e a de maior valor de mercado.
+ */
+export async function buscarTickerPorNome(nome: string, classe: "ACAO" | "FII" | null = null): Promise<TickerAchado | null> {
+  const palavras = palavrasDoNome(nome, 3, 5);
   if (!palavras.length) return null;
-  const condicoes = palavras.map((_, i) => `nome_normalizado RLIKE concat('(^| )', :p${i}, '( |$)')`).join(" AND ");
-  const linhas = await consultar<{ empresa: string; valor_mercado: number | null }>(
-    `SELECT empresa, max(valor_mercado) AS valor_mercado
-       FROM ${tabela("gold", "dim_acao")}
-      WHERE ${condicoes}
-      GROUP BY empresa
-      ORDER BY valor_mercado DESC NULLS LAST
+  const busca = casamentoAproximado("nome_normalizado", palavras);
+  const acoes = `SELECT ticker, empresa AS nome, 0 AS ordem, CASE especie WHEN 'ON' THEN 0 WHEN 'PN' THEN 1 ELSE 2 END AS especie_ordem,
+                        valor_mercado AS tamanho, ${busca.pontos} AS pontos
+                   FROM ${tabela("gold", "dim_acao")} WHERE ${busca.onde} AND preco IS NOT NULL`;
+  const fiis = `SELECT ticker, nome, 1 AS ordem, 0 AS especie_ordem, patrimonio_liquido AS tamanho, ${busca.pontos} AS pontos
+                  FROM ${tabela("gold", "dim_fii")} WHERE ${busca.onde}`;
+  const fontes = classe === "ACAO" ? acoes : classe === "FII" ? fiis : `${acoes} UNION ALL ${fiis}`;
+  const linhas = await consultar<{ ticker: string; nome: string; pontos: number }>(
+    `SELECT ticker, nome, pontos FROM (${fontes})
+      ORDER BY pontos DESC, ordem, tamanho DESC NULLS LAST, especie_ordem
       LIMIT 1`,
-    Object.fromEntries(palavras.map((p, i) => [`p${i}`, p])),
+    busca.parametros,
   );
-  return linhas[0] ?? null;
+  const achado = linhas[0];
+  return achado ? { ticker: achado.ticker, nome: achado.nome, exato: achado.pontos >= busca.maximo } : null;
+}
+
+/** Empresa listada pelo nome, com casamento aproximado (para o emissor de debênture, CRI ou CRA). */
+export async function buscarEmpresa(
+  nome: string,
+): Promise<{ empresa: string; valor_mercado: number | null; exato: boolean } | null> {
+  const palavras = palavrasDoNome(nome, 3, 5);
+  if (!palavras.length) return null;
+  const busca = casamentoAproximado("nome_normalizado", palavras);
+  const linhas = await consultar<{ empresa: string; valor_mercado: number | null; pontos: number }>(
+    `SELECT empresa, max(valor_mercado) AS valor_mercado, max(${busca.pontos}) AS pontos
+       FROM ${tabela("gold", "dim_acao")}
+      WHERE ${busca.onde}
+      GROUP BY empresa
+      ORDER BY pontos DESC, valor_mercado DESC NULLS LAST
+      LIMIT 1`,
+    busca.parametros,
+  );
+  const achada = linhas[0];
+  return achada ? { empresa: achada.empresa, valor_mercado: achada.valor_mercado, exato: achada.pontos >= busca.maximo } : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -197,10 +197,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Foco visível para teclado, na cor de destaque. */
-:focus-visible {
-  outline: 3px solid var(--tint);
-  outline-offset: 2px;
+/* Foco visível para teclado, na cor de destaque. Na camada base para que um componente possa trocar
+   o indicador (ex.: o campo de busca, que mostra o foco pelo fundo e pelo cursor, sem contorno). */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--tint);
+    outline-offset: 2px;
+  }
 }
 
 /* Números alinhados em tabelas e valores. */

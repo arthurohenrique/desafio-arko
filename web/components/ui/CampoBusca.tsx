@@ -32,7 +32,8 @@ export function CampoBusca({ valor, aoMudar, aoEnviar, rotulo, exemplo, desabili
       <label htmlFor={id} className="sr-only">
         {rotulo}
       </label>
-      <div className="flex min-h-alvo items-center gap-2 rounded-controle bg-preenchimento-3 px-3 focus-within:outline-3 focus-within:outline-destaque">
+      {/* Foco como no campo de busca do iOS: sem contorno; o fundo escurece um pouco e o cursor aparece. */}
+      <div className="flex min-h-alvo items-center gap-2 rounded-controle bg-preenchimento-3 px-3 transition-colors focus-within:bg-preenchimento-2">
         <Search aria-hidden className="size-5 shrink-0 text-rotulo-2" strokeWidth={2.2} />
         <input
           ref={entrada}

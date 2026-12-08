@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { analisarTexto, decisivas, emissor, fii, titulo, violadas } from "./apoio";
+import { acao, analisarTexto, decisivas, emissor, fii, titulo, violadas } from "./apoio";
 
 describe("exemplos do enunciado", () => {
   it("CDB Banco Itaú 100% CDI liquidez diária → recomenda com condição, reserva", () => {
@@ -47,5 +47,24 @@ describe("exemplos do enunciado", () => {
     const naoEncontrado = analisarTexto("Tesouro IPCA+ 2045");
     expect(naoEncontrado.veredito).toBe("NAO_RECOMENDA");
     expect(naoEncontrado.avisos.join(" ")).toMatch(/Não encontrei esse título/);
+  });
+});
+
+describe("4.1 renda variável nunca entra para objetivo de 1 a 5 anos", () => {
+  it("ação com objetivo em 3 anos é vetada, com a alternativa de renda fixa", () => {
+    const a = analisarTexto("PETR4 para um objetivo em 3 anos", { acao: acao() });
+    expect(a.veredito).toBe("NAO_RECOMENDA");
+    expect(violadas(a)).toContain("4.1-rv-fora-do-curto-prazo");
+    expect(a.alternativas.join(" ")).toMatch(/renda fixa/i);
+  });
+
+  it("sem prazo informado, a regra não se aplica (o FII segue para a aposentadoria)", () => {
+    const a = analisarTexto("HGLG11", { fii: fii() });
+    expect(violadas(a)).not.toContain("4.1-rv-fora-do-curto-prazo");
+  });
+
+  it("prazo longo (10 anos) passa", () => {
+    const a = analisarTexto("PETR4 para daqui a 10 anos", { acao: acao() });
+    expect(violadas(a)).not.toContain("4.1-rv-fora-do-curto-prazo");
   });
 });

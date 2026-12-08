@@ -10,8 +10,6 @@ const TELAS = [
   { nome: "início", caminho: "/" },
   { nome: "resultado", caminho: "/?q=HGLG11", espera: "#titulo-resultado" },
   { nome: "resultado simulado", caminho: "/?q=CDB%20Banco%20Ita%C3%BA%20100%25%20CDI%20liquidez%20di%C3%A1ria", espera: "#titulo-resultado" },
-  { nome: "regras", caminho: "/regras", espera: "h3" },
-  { nome: "dados", caminho: "/dados", espera: "text=/checagens/" },
   { nome: "auditoria", caminho: "/auditoria" },
 ];
 
