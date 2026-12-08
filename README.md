@@ -28,6 +28,7 @@ Plataforma web que recebe um ativo digitado em texto livre (ex.: `CDB Banco Inte
 - **Rotas:**
   - `POST /api/analisar`: a análise completa.
   - `GET /api/warmup`: acorda o SQL Warehouse, que leva cerca de 7 s a frio.
+  - `GET /api/estado`: diz se o SQL Warehouse está ligado, sem ligá-lo; a tela mostra a espera completa só com o banco frio.
   - `GET /api/health`: a aplicação está no ar.
 
 ### Busca do ativo
@@ -83,7 +84,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 
 | Tela | O que mostra | De onde lê |
 | --- | --- | --- |
-| Analisar | Exemplos em cards: os do enunciado e, com rolagem infinita, títulos, FIIs, ações e fundos reais da base ([D-023](docs/decisoes.md#d-023--exemplos-com-rolagem-infinita)). Ao digitar, os cards se filtram pelos ativos da base que casam com o texto; o Enter analisa direto texto com características ou nome exato e, com nome só parecido, espera a escolha de um card ([D-026](docs/decisoes.md#d-026--cards-filtrados-ao-digitar-e-regra-do-enter)). Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses, gráfico e as tabelas consultadas. O endereço fica sempre limpo (só o domínio): a consulta vai no estado do histórico da aba, e Voltar, Avançar e recarregar reabrem a análise. Para abrir uma análise de fora (auditoria), usa-se `/?q=...`, que a tela troca por `/` na hora ([web/lib/url.ts](web/lib/url.ts)) | `POST /api/analisar` e `GET /api/exemplos` (Databricks) |
+| Analisar | Exemplos em cards: os do enunciado e, com rolagem infinita, títulos, FIIs, ações e fundos reais da base ([D-023](docs/decisoes.md#d-023--exemplos-com-rolagem-infinita)). Ao digitar, os cards se filtram pelos ativos da base que casam com o texto; o Enter analisa direto texto com características ou nome exato e, com nome só parecido, espera a escolha de um card ([D-026](docs/decisoes.md#d-026--cards-filtrados-ao-digitar-e-regra-do-enter)). Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses e gráfico. As tabelas do Databricks lidas em cada análise não aparecem na tela; seguem no campo `fontes` da resposta de `POST /api/analisar`. O endereço fica sempre limpo (só o domínio): a consulta vai no estado do histórico da aba, e Voltar, Avançar e recarregar reabrem a análise. Para abrir uma análise de fora (auditoria), usa-se `/?q=...`, que a tela troca por `/` na hora ([web/lib/url.ts](web/lib/url.ts)) | `POST /api/analisar` e `GET /api/exemplos` (Databricks) |
 | Auditoria | As últimas 100 análises, com veredito, regras decisivas e tempo de resposta; um toque refaz a análise | Supabase, tabela `consultas` |
 
 ## Estrutura do repositório

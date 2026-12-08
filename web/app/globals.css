@@ -181,6 +181,21 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
   }
+
+  --animate-surgir: surgir 0.35s ease-out;
+  /* Indicador discreto da análise: invisível nos primeiros 300 ms, para respostas rápidas não piscarem. */
+  --animate-surgir-atrasado: surgir 0.35s ease-out 0.3s both;
+  @keyframes surgir {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* Resultado da análise entrando no lugar da tela de espera, sem piscar. */
+  --animate-entrar: entrar 0.45s ease-out;
+  @keyframes entrar {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
 html {

@@ -179,6 +179,21 @@ export async function consultar<T = Record<string, unknown>>(
   );
 }
 
+export type EstadoWarehouse = "RUNNING" | "STARTING" | "STOPPED" | "STOPPING" | "DELETING" | "DELETED";
+
+/**
+ * Estado do SQL Warehouse (`GET /api/2.0/sql/warehouses/{id}`), sem ligá-lo. Fora de `RUNNING`, a
+ * próxima consulta espera o warehouse subir (7 a 30 s); a tela usa isso para mostrar a espera
+ * completa só quando ela vai acontecer. Funciona com o token de escopo `sql`.
+ */
+export async function estadoWarehouse(): Promise<EstadoWarehouse> {
+  const { warehouseId } = config();
+  const resposta = await chamar<{ state: EstadoWarehouse }>(`/api/2.0/sql/warehouses/${encodeURIComponent(warehouseId)}`, {
+    signal: AbortSignal.timeout(4000),
+  });
+  return resposta.state;
+}
+
 /** Nome completo de uma tabela no catálogo configurado. */
 export function tabela(schema: "bronze" | "silver" | "gold" | "config" | "ops", nome: string): string {
   if (!/^[a-z_][a-z0-9_]*$/.test(nome)) throw new ErroDatabricks(`Nome de tabela inválido: ${nome}`);

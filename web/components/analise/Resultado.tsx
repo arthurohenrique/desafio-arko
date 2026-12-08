@@ -203,11 +203,6 @@ export function Resultado({ resposta, titulo }: { resposta: RespostaAnalise; tit
         <p>
           Dados do Databricks em {dataCurta(resposta.dataReferencia)}, respondido em {formatarNumero(resposta.duracaoMs / 1000)} s.
         </p>
-        {resposta.fontes.length ? (
-          <p className="mt-1 break-words">
-            Tabelas consultadas: <span className="font-mono text-legenda">{resposta.fontes.join(", ")}</span>
-          </p>
-        ) : null}
       </footer>
     </article>
   );

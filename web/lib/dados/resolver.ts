@@ -49,7 +49,7 @@ export interface Resolucao {
     empresa?: { empresa: string; valor_mercado: number | null } | null;
   };
   rentabilidades: LinhaRentabilidade[];
-  /** Tabelas do Databricks consultadas, para mostrar a origem dos dados. */
+  /** Tabelas do Databricks consultadas; vão no campo `fontes` da API, não na tela. */
   fontes: string[];
 }
 

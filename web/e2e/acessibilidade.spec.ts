@@ -27,6 +27,11 @@ for (const esquema of ["light", "dark"] as const) {
         await page.goto(tela.caminho);
         if (tela.espera) await page.locator(tela.espera).first().waitFor();
         else await page.waitForLoadState("networkidle");
+        // O resultado entra com um fade: no meio dele o texto ainda está semitransparente e o axe
+        // mediria um contraste que a pessoa não vê. Espera as animações finitas terminarem.
+        await page.evaluate(() =>
+          Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))),
+        );
         // Abre o conteúdo recolhido para o axe ver tudo.
         await page.locator("details").evaluateAll((todos) => todos.forEach((d) => ((d as HTMLDetailsElement).open = true)));
         expect(await violacoes(page)).toEqual([]);

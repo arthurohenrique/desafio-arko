@@ -12,12 +12,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Aviso } from "@/components/ui/Aviso";
 import { Botao } from "@/components/ui/Botao";
 import { CampoBusca } from "@/components/ui/CampoBusca";
-import { Esqueleto, EsqueletoSecao } from "@/components/ui/Esqueleto";
 import type { RespostaAnalise } from "@/lib/dados/analisar";
 import { interpretar } from "@/lib/engine/parser";
 import { consultaAtual } from "@/lib/url";
 
 import { CardsExemplos } from "./CardsExemplos";
+import { CarregandoAnalise } from "./CarregandoAnalise";
 import { Resultado } from "./Resultado";
 
 /** Avisa quando a entrada do histórico muda: Navigation API (cobre o pushState do Next e o nosso) e, sem ela, popstate. */
@@ -38,7 +38,8 @@ const lerConsultaDaUrl = () => consultaAtual(window.history.state, window.locati
 
 type Estado =
   | { tipo: "inicial" }
-  | { tipo: "carregando"; consulta: string }
+  /** `resposta` preenchida: chegou, e a tela de espera está fechando as etapas antes de mostrá-la. */
+  | { tipo: "carregando"; consulta: string; resposta?: RespostaAnalise }
   | { tipo: "ok"; resposta: RespostaAnalise }
   | { tipo: "erro"; consulta: string; mensagem: string };
 
@@ -124,7 +125,9 @@ export function Analisador() {
         setEstado({ tipo: "erro", consulta, mensagem: corpo?.erro ?? "Algo deu errado ao analisar este ativo." });
         return;
       }
-      setEstado({ tipo: "ok", resposta: corpo as RespostaAnalise });
+      if (controle.signal.aborted) return;
+      // Não troca a tela de uma vez: a espera marca as etapas que faltam e chama `mostrarResultado`.
+      setEstado({ tipo: "carregando", consulta, resposta: corpo as RespostaAnalise });
     } catch (erro) {
       if (controle.signal.aborted) return;
       console.error(erro);
@@ -184,21 +187,15 @@ export function Analisador() {
       ) : null}
 
       {!modoBusca && estado.tipo === "carregando" ? (
-        <div role="status" aria-live="polite" className="flex flex-col gap-8">
-          <p className="sr-only">Analisando “{estado.consulta}”…</p>
-          <div aria-hidden className="rounded-grupo bg-celula p-5">
-            <Esqueleto className="h-3 w-32" />
-            <Esqueleto className="mt-2 h-6 w-3/5" />
-            <Esqueleto className="mt-4 h-8 w-48 rounded-full" />
-            <Esqueleto className="mt-4 h-4 w-full" />
-            <Esqueleto className="mt-2 h-4 w-4/5" />
-          </div>
-          <EsqueletoSecao linhas={3} />
-          <EsqueletoSecao linhas={6} />
-          <p aria-hidden className="text-center text-nota text-rotulo-2">
-            Consultando o Databricks. A primeira consulta do dia pode levar alguns segundos.
-          </p>
-        </div>
+        <CarregandoAnalise
+          key={estado.consulta}
+          consulta={estado.consulta}
+          pronto={Boolean(estado.resposta)}
+          aoConcluir={() => {
+            const resposta = estado.resposta;
+            if (resposta) setEstado((atual) => (atual === estado ? { tipo: "ok", resposta } : atual));
+          }}
+        />
       ) : null}
 
       {!modoBusca && estado.tipo === "erro" ? (
@@ -216,7 +213,11 @@ export function Analisador() {
       ) : null}
 
       {/* Ativo não identificado também chega aqui: o motor responde "não recomenda" e diz o que faltou. */}
-      {!modoBusca && estado.tipo === "ok" ? <Resultado resposta={estado.resposta} titulo={titulo} /> : null}
+      {!modoBusca && estado.tipo === "ok" ? (
+        <div className="animate-entrar">
+          <Resultado resposta={estado.resposta} titulo={titulo} />
+        </div>
+      ) : null}
     </div>
   );
 }

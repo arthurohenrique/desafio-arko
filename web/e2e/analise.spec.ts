@@ -233,3 +233,46 @@ test.describe("cards filtrados ao digitar e Enter", () => {
     await expect(page.locator("#titulo-resultado")).toHaveCount(0);
   });
 });
+
+test.describe("espera da análise conforme o banco", () => {
+  /** Marca se a espera completa (com as etapas) chegou a aparecer, antes de enviar a busca. */
+  async function vigiarEsperaCompleta(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { esperaCompleta: boolean };
+      w.esperaCompleta = false;
+      new MutationObserver(() => {
+        if (document.querySelector("#titulo-carregando")) w.esperaCompleta = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  }
+  const esperaCompletaApareceu = (page: Page) => page.evaluate(() => (window as unknown as { esperaCompleta: boolean }).esperaCompleta);
+
+  test("banco frio: mostra as etapas e marca todas antes do resultado", async ({ page }) => {
+    await page.route("**/api/estado", (rota) => rota.fulfill({ json: { estado: "STOPPED", frio: true } }));
+    await page.goto("/");
+    await vigiarEsperaCompleta(page);
+    const busca = page.getByRole("searchbox", { name: "Ativo para analisar" });
+    await busca.fill("PETR4");
+    await busca.press("Enter");
+    await expect(page.locator("#titulo-carregando")).toBeVisible();
+    await expect(page.locator("ol li").filter({ hasText: "Pesquisando no Databricks" })).toBeVisible();
+    await expect(page.locator("#titulo-resultado")).toBeVisible({ timeout: 60_000 });
+    expect(await esperaCompletaApareceu(page)).toBe(true);
+  });
+
+  test("banco quente: só o indicador discreto, sem a tela de etapas", async ({ page }) => {
+    // Resposta real, servida na hora: o teste não depende da velocidade do Databricks.
+    const real = await page.request.post("/api/analisar", { data: { texto: "PETR4" }, timeout: 60_000 });
+    expect(real.ok()).toBe(true);
+    const corpo = await real.json();
+    await page.route("**/api/estado", (rota) => rota.fulfill({ json: { estado: "RUNNING", frio: false } }));
+    await page.route("**/api/analisar", (rota) => rota.fulfill({ json: corpo }));
+    await page.goto("/");
+    await vigiarEsperaCompleta(page);
+    const busca = page.getByRole("searchbox", { name: "Ativo para analisar" });
+    await busca.fill("PETR4");
+    await busca.press("Enter");
+    await expect(page.locator("#titulo-resultado")).toBeVisible();
+    expect(await esperaCompletaApareceu(page)).toBe(false);
+  });
+});
