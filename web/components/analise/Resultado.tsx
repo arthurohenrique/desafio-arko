@@ -8,6 +8,7 @@ import type { Ref } from "react";
 
 import { Aviso } from "@/components/ui/Aviso";
 import { Linha, Secao } from "@/components/ui/ListaAgrupada";
+import { LogoAtivo } from "@/components/ui/LogoAtivo";
 import { SeloVeredito } from "@/components/ui/SeloVeredito";
 import type { RespostaAnalise } from "@/lib/dados/analisar";
 import type { Classe, Efeito, ResultadoRegra } from "@/lib/engine/tipos";
@@ -81,6 +82,11 @@ export function Resultado({ resposta, titulo }: { resposta: RespostaAnalise; tit
     <article aria-labelledby="titulo-resultado" className="flex flex-col gap-8">
       {/* Veredito e objetivo */}
       <section className="rounded-grupo bg-celula p-5">
+        {resposta.logo ? (
+          <div className="mb-3">
+            <LogoAtivo logo={resposta.logo} tamanho={44} />
+          </div>
+        ) : null}
         <p className="text-nota uppercase tracking-wide text-rotulo-2">{analise.classe ? NOME_CLASSE[analise.classe] : "Classe não identificada"}</p>
         <h2 id="titulo-resultado" ref={titulo} tabIndex={-1} className="mt-0.5 text-titulo-2 font-bold tracking-tight text-rotulo outline-none">
           {ativo?.nome ?? resposta.consulta}

@@ -231,6 +231,8 @@ export interface LinhaFii {
   pct_papel: number | null;
   anos_historico: number | null;
   data_trimestre: string | null;
+  gestor_nome: string | null;
+  administrador_nome: string | null;
 }
 
 export interface LinhaAcao {
@@ -266,7 +268,8 @@ export async function buscarPorTicker(
     consultar<LinhaFii>(
       `SELECT ticker, cnpj, nome, segmento, tipo, tipo_descricao, n_imoveis, n_ufs, ufs, n_imoveis_sem_uf,
               pct_maior_inquilino, n_inquilinos_informados, vacancia_media, cotistas, patrimonio_liquido,
-              valor_patrimonial_cota, pct_imoveis, pct_papel, anos_historico, CAST(data_trimestre AS STRING) AS data_trimestre
+              valor_patrimonial_cota, pct_imoveis, pct_papel, anos_historico, CAST(data_trimestre AS STRING) AS data_trimestre,
+              gestor_nome, administrador_nome
          FROM ${tabela("gold", "dim_fii")} WHERE ticker = :ticker`,
       { ticker },
     ),

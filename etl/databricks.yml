@@ -72,7 +72,8 @@ resources:
           notebook_task:
             notebook_path: ./notebooks/25_cotacoes.py
         - task_key: fii
-          depends_on: [{task_key: config}]
+          # Depois de fundos: a gestora e o administrador do FII vêm de silver.fundo_classe.
+          depends_on: [{task_key: config}, {task_key: fundos}]
           notebook_task:
             notebook_path: ./notebooks/23_fii.py
         - task_key: companhias

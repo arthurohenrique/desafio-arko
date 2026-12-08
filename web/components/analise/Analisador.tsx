@@ -14,17 +14,8 @@ import { CampoBusca } from "@/components/ui/CampoBusca";
 import { Esqueleto, EsqueletoSecao } from "@/components/ui/Esqueleto";
 import type { RespostaAnalise } from "@/lib/dados/analisar";
 
+import { CardsExemplos } from "./CardsExemplos";
 import { Resultado } from "./Resultado";
-
-const EXEMPLOS = [
-  "CDB Banco Itaú 100% CDI liquidez diária",
-  "CDB Banco Pequeno S.A. 130% CDI vencimento 2028",
-  "HGLG11",
-  "Tesouro IPCA+ 2045",
-  "LCI Banco Inter 95% CDI vencimento 2027",
-  "MXRF11",
-  "Petrobras",
-];
 
 type Estado =
   | { tipo: "inicial" }
@@ -37,6 +28,12 @@ export function Analisador() {
   const [estado, setEstado] = useState<Estado>({ tipo: "inicial" });
   const pedido = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+
+  /** Card de exemplo: analisa na hora. Volta ao topo, onde a resposta aparece (a lista pode estar longe). */
+  function analisarExemplo(exemplo: string) {
+    window.scrollTo({ top: 0 });
+    void analisar(exemplo);
+  }
 
   async function analisar(consulta: string, { atualizarUrl = true } = {}) {
     pedido.current?.abort();
@@ -71,7 +68,6 @@ export function Analisador() {
     const daUrl = () => new URLSearchParams(window.location.search).get("q")?.trim() ?? "";
     const inicial = daUrl();
     // A URL é estado externo: só existe no navegador, então a análise inicial começa aqui.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (inicial) void analisar(inicial, { atualizarUrl: false });
     else void fetch("/api/warmup").catch(() => undefined);
 
@@ -104,26 +100,7 @@ export function Analisador() {
         autoFocus
       />
 
-      {estado.tipo === "inicial" ? (
-        <div>
-          <p id="titulo-exemplos" className="mb-2 text-nota text-rotulo-2">
-            Exemplos
-          </p>
-          <ul aria-labelledby="titulo-exemplos" className="flex flex-wrap gap-2">
-            {EXEMPLOS.map((exemplo) => (
-              <li key={exemplo}>
-                <button
-                  type="button"
-                  onClick={() => void analisar(exemplo)}
-                  className="flex min-h-alvo items-center rounded-full bg-celula px-4 text-subtitulo text-rotulo shadow-[0_0_0_0.5px_var(--separator)] hover:bg-preenchimento-3"
-                >
-                  {exemplo}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {estado.tipo === "inicial" ? <CardsExemplos aoEscolher={analisarExemplo} /> : null}
 
       {estado.tipo === "carregando" ? (
         <div role="status" aria-live="polite" className="flex flex-col gap-8">

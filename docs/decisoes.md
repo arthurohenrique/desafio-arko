@@ -284,3 +284,28 @@ Os limites (piso de 100% do CDI, ano 2040, segmentos S1/S2 etc.) ficam em `confi
 
 **Limitação:** o limite em memória vale por instância do servidor; na Vercel, instâncias diferentes contam à parte. Para um limite global, o mesmo contrato (`verificar(chave)`) iria para um Redis ou para as regras de firewall da Vercel. Para o volume de uma avaliação, a versão em memória basta e não adiciona serviço.
 
+## D-023 · Exemplos com rolagem infinita
+
+**Status:** aceita
+
+**Decisão:**
+- Os sete exemplos do enunciado vêm primeiro, escritos à mão. Ao chegar no fim da lista, `GET /api/exemplos?pagina=N` traz mais 12 da base: títulos do Tesouro à venda, FIIs e ações com cotação e fundos abertos com prazo de resgate. As classes são intercaladas e cada uma vem na ordem de relevância (vencimento, patrimônio, valor de mercado). A página fica 10 minutos em memória no servidor; a rota tem limite próprio (60 por minuto por IP).
+- **Mosaico estável:** os cards vão para colunas fixas (card n na coluna n mod colunas). Com colunas CSS, cada carga nova redistribuiria tudo e os cards já vistos pulariam de lugar.
+- **Acessível:** um botão "Carregar mais exemplos" fica no fim da lista; o `IntersectionObserver` o aciona sozinho ao rolar, e quem usa teclado aperta o botão. O total carregado é anunciado ao leitor de tela; falha mostra "Tentar de novo".
+- **Logos:** cada card vem da API com o logo já resolvido (ticker, gestora, emissor ou Tesouro; ver D-024); sem marca conhecida, o ícone da classe.
+- **Fundos** entram pelo CNPJ (o texto que vai para a busca), com o nome como título do card: o nome sozinho pode casar com vários fundos.
+
+## D-024 · Logos dos ativos
+
+**Status:** aceita
+
+**Decisão:**
+- **Logo é da marca, não do ativo.** Ações e FIIs usam o ícone do ticker; fundos, a gestora (ou o administrador, ou o nome do fundo); CDB/LCI, o emissor; títulos, o Tesouro. A associação é calculada em tempo de execução a partir das colunas do gold, pelos padrões de nome em `web/lib/logos/marcas.json`: regras de apresentação como dados, sem `if` por ativo.
+- **Arquivos pré-armazenados** em `web/public/logos`, servidos como estáticos (CDN da Vercel). A aplicação nunca busca logo de terceiros em tempo de execução.
+- **Fonte por ticker:** icons.brapi.dev, escolhida pela cobertura (584 de 1.004 tickers da base). É uma fonte não oficial e sem licença declarada; cada arquivo passa por validação antes de ser gravado. Bancos e gestoras sem ticker vêm do Wikimedia Commons (domínio público) ou do site oficial.
+- **Gestora dos FIIs** passou a ser gravada em `gold.dim_fii` (`gestor_nome`, `administrador_nome`, de `silver.fundo_classe`): FIIs sem ícone próprio herdam o da gestora. Por isso a task `fii` do Job agora depende de `fundos`.
+- **Gestoras descobertas pelos FIIs:** quando pelo menos dois FIIs da mesma gestora têm exatamente o mesmo ícone (e ele é o da maioria), esse é o logo da gestora; vale para os FIIs sem ícone e para os fundos dela (`gestoras.json`). Marcas curadas em `marcas.json` têm prioridade.
+- **O administrador não define o logo:** ele presta serviço ao fundo; usar a marca dele daria o logo do BTG ou do Itaú a fundos de gestoras independentes.
+- **Sem logo inventado:** marca não encontrada fica com o ícone da classe. Kapitalo, Absolute, Icatu e Oliveira Trust não têm logo em fonte aberta; o da Regia só existe em versão branca e foi descartado.
+- **Cobertura:** 90% das ações, 61% dos FIIs e 52% dos fundos abertos (86% do patrimônio).
+

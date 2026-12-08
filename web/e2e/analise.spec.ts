@@ -98,10 +98,12 @@ test("a análise fica na URL e o voltar do navegador funciona", async ({ page })
   await expect(page.getByRole("searchbox")).toHaveValue("MXRF11");
 });
 
-test("exemplo da tela inicial dispara a análise", async ({ page }) => {
+test("tocar num card de exemplo abre a análise", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Petrobras" }).click();
+  await page.getByRole("button", { name: /^Ação Petrobras/ }).click();
+  await expect(page).toHaveURL(/q=Petrobras/);
   await expect(page.locator("#titulo-resultado")).toContainText(/PETROBRAS|PETR/i);
+  await expect(page.getByRole("searchbox", { name: "Ativo para analisar" })).toHaveValue("Petrobras");
 });
 
 test.describe("estados de erro", () => {
@@ -134,5 +136,31 @@ test.describe("estados de erro", () => {
     expect((await request.post("/api/analisar", { data: { texto: "  " } })).status()).toBe(400);
     expect((await request.post("/api/analisar", { data: { texto: "x".repeat(201) } })).status()).toBe(400);
     expect((await request.post("/api/analisar", { data: "não é json", headers: { "Content-Type": "application/json" } })).status()).toBe(400);
+  });
+});
+
+test.describe("rolagem infinita dos exemplos", () => {
+  const cards = (page: Page) => page.getByRole("region", { name: /Exemplos/ }).getByRole("listitem").getByRole("button");
+
+  test("ao chegar no fim, carrega exemplos reais da base", async ({ page }) => {
+    await page.goto("/");
+    await expect(cards(page)).toHaveCount(7);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => cards(page).count(), { timeout: 45_000 }).toBeGreaterThan(7);
+    // Os exemplos da base são de classes variadas e abrem a análise como os outros.
+    await expect(page.getByRole("region", { name: /Exemplos/ })).toContainText("Fundo de investimento");
+    await cards(page).filter({ hasText: "Título público" }).nth(1).click();
+    await expect(page.locator("#titulo-resultado")).toContainText(/^Tesouro /);
+  });
+
+  test("falha ao carregar: mensagem e botão para tentar de novo", async ({ page }) => {
+    await page.route("**/api/exemplos**", (rota) => rota.fulfill({ status: 503, json: { erro: "Não consegui carregar mais exemplos agora." } }));
+    await page.goto("/");
+    // No celular, os exemplos do enunciado ocupam mais de uma tela: a carga só começa ao rolar.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByText("Não consegui carregar mais exemplos agora.")).toBeVisible();
+    await page.unroute("**/api/exemplos**");
+    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await expect.poll(() => cards(page).count(), { timeout: 45_000 }).toBeGreaterThan(7);
   });
 });

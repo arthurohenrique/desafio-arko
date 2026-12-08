@@ -78,7 +78,7 @@ Fundos, Tesouro, FIIs e ações usam `gold.serie_mensal` e `gold.rentabilidade_j
 
 | Tela | O que mostra | De onde lê |
 | --- | --- | --- |
-| Analisar | Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses, gráfico e as tabelas consultadas. A consulta fica na URL (`/?q=HGLG11`) | `POST /api/analisar` (Databricks) |
+| Analisar | Exemplos em cards: os do enunciado e, com rolagem infinita, títulos, FIIs, ações e fundos reais da base ([D-023](docs/decisoes.md#d-023--exemplos-com-rolagem-infinita)). Busca em texto livre, veredito, objetivo, regras que decidiram (com a alternativa), outras regras avaliadas, fundamentos, DY de 12 meses, gráfico e as tabelas consultadas. A consulta fica na URL (`/?q=HGLG11`) | `POST /api/analisar` e `GET /api/exemplos` (Databricks) |
 | Regras | Como cada efeito pesa no veredito, a ordem de alocação, as 35 regras por seção (com a condição em JSON Logic) e os parâmetros | `config.regras`, `config.parametros`, `config.objetivos` |
 | Dados | Resultado das checagens de qualidade da última execução, última coleta de cada fonte e as tabelas de cada camada com o comentário gravado pelo ETL | `ops.dq_resultados`, `bronze.coleta_manifesto`, `information_schema.tables` |
 | Auditoria | As últimas 100 análises, com veredito, regras decisivas e tempo de resposta; um toque refaz a análise | Supabase, tabela `consultas` |
@@ -166,7 +166,7 @@ E2E_URL=https://<url-publicada> pnpm e2e # contra o ambiente publicado
 
 | Arquivo | O que cobre |
 | --- | --- |
-| [e2e/analise.spec.ts](web/e2e/analise.spec.ts) | Os quatro exemplos do enunciado (veredito, objetivo, regra decisiva, fundamentos, DY, gráfico), ativo desconhecido, gráfico pelo teclado, URL e voltar, erro do Databricks com "tentar de novo", limite de requisições, validação da API |
+| [e2e/analise.spec.ts](web/e2e/analise.spec.ts) | Rolagem infinita dos exemplos (carga e falha), os quatro exemplos do enunciado (veredito, objetivo, regra decisiva, fundamentos, DY, gráfico), ativo desconhecido, gráfico pelo teclado, URL e voltar, erro do Databricks com "tentar de novo", limite de requisições, validação da API |
 | [e2e/paginas.spec.ts](web/e2e/paginas.spec.ts) | Regras, Dados e Auditoria; navegação; nenhuma tela com rolagem horizontal (desktop e celular) |
 | [e2e/acessibilidade.spec.ts](web/e2e/acessibilidade.spec.ts) | axe (WCAG 2.1 AA) em todas as telas e em dois resultados completos, no claro e no escuro, com o conteúdo recolhido aberto |
 
@@ -299,6 +299,38 @@ Os testes ([web/lib/engine/__tests__](web/lib/engine/__tests__)) cobrem:
 - os quatro exemplos do enunciado;
 - mais de 40 ativos com nomes inventados, de todas as classes;
 - uma propriedade: 60 CDBs aleatórios seguem só o segmento do banco.
+
+## Logos dos ativos
+
+Cards, análise e auditoria mostram o logo do ativo quando a base permite associar um. Os arquivos ficam guardados no projeto (pré-armazenados), e a associação é calculada a partir dos dados do Databricks, sem nada escrito por ativo ([D-024](docs/decisoes.md#d-024--logos-dos-ativos)).
+
+**Como o logo é escolhido** ([web/lib/logos](web/lib/logos)):
+
+1. **Ticker** (ações e FIIs): `public/logos/ticker/<TICKER>.svg`, se existir.
+2. **Marca pelo nome**, na ordem: gestora, administrador, nome do fundo, título público, emissor de CDB/LCI, empresa e, por fim, o texto digitado. As marcas e os padrões de nome estão em [marcas.json](web/lib/logos/marcas.json). Uma marca usa o ícone do próprio ticker na bolsa (ex.: Bradesco → BBDC4, Kinea → KNCR11) ou um arquivo em `public/logos`.
+3. **Gestora com logo descoberto pelos FIIs dela**: quando dois ou mais FIIs da mesma gestora têm o mesmo ícone, ele é o logo da gestora e vale para os outros FIIs e fundos dela ([gestoras.json](web/lib/logos/gestoras.json), gerado pelo script).
+4. Sem ticker nem marca conhecida: ícone da classe. Nenhum logo é inventado. O administrador não entra: ele presta serviço ao fundo, a marca é da gestora.
+
+**Cobertura** (dezembro de 2026): 90% das ações com cotação, 61% dos FIIs com cotação, 52% dos fundos abertos (86% do patrimônio).
+
+**Atualizar os logos** (depois de um ETL que traga tickers novos):
+
+```bash
+cd web
+node scripts/logos.mjs          # baixa só os tickers novos; --todos baixa de novo
+```
+
+O script lista os tickers de `gold.dim_acao` e `gold.dim_fii`, baixa cada ícone, recusa arquivo que não seja SVG simples (script, atributo de evento, `foreignObject`, link externo, mais de 60 KB) e regrava [tickers.json](web/lib/logos/tickers.json). Os tickers sem logo na fonte ficam em `sem-logo.json` e não são tentados de novo.
+
+**Fontes:**
+
+| Arquivos | Origem | Licença |
+| --- | --- | --- |
+| `ticker/*.svg` (ações, FIIs, BDRs e bancos listados) | [icons.brapi.dev](https://brapi.dev), API pública brasileira, não oficial | Não declarada pela fonte |
+| `petrobras`, `inter`, `xp`, `tesouro-nacional`, `sicredi`, `sicoob`, `c6`, `bv`, `agibank`, `spx`, `bnp`, `brookfield` | [Wikimedia Commons](https://commons.wikimedia.org) | Domínio público (logotipos simples) |
+| `patria`, `safra`, `daycoval`, `opportunity`, `arx`, `mapfre`, `sparta`, `atmos` | Sites oficiais das empresas | Marca da empresa |
+
+Todos são marcas registradas das empresas, usadas só para identificar o ativo. Onde a parte monocromática de um logotipo sumiria num dos temas, há uma versão `-escuro` (ou `-claro`) com essa parte invertida, como as marcas usam sobre fundo escuro.
 
 ## Decisões
 

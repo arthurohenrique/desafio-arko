@@ -9,7 +9,7 @@
 # MAGIC | silver | `fii_mensal` | FII × mês: ticker, segmento, cotistas, PL e composição do ativo |
 # MAGIC | silver | `fii_imovel` | FII × trimestre × imóvel: classe, endereço, estado (UF), vacância |
 # MAGIC | silver | `fii_inquilino` | FII × trimestre × linha de inquilino: setor e participação na receita |
-# MAGIC | gold | `dim_fii` | Um FII negociado em bolsa por ticker: tipo, imóveis, estados, concentração de inquilinos |
+# MAGIC | gold | `dim_fii` | Um FII negociado em bolsa por ticker: tipo, imóveis, estados, concentração de inquilinos, gestora e administrador |
 # MAGIC
 # MAGIC **Ticker:** vem do ISIN da cota (`BR` + 4 letras + `CTF` + 3 caracteres → 4 letras + `11`).
 # MAGIC
@@ -233,10 +233,23 @@ DESCRICAO_TIPO = {
 }
 descricao_tipo = F.create_map(*[x for par in DESCRICAO_TIPO.items() for x in (F.lit(par[0]), F.lit(par[1]))])
 
+# Gestora e administrador pelo cadastro de fundos da CVM (silver.fundo_classe, task fundos). Servem para
+# associar o logo da gestora ao FII na aplicação.
+gestao = (
+    spark.table(tabela("silver", "fundo_classe"))
+    .where(F.col("cnpj_fundo").isNotNull())
+    .groupBy(F.col("cnpj_fundo").alias("cnpj"))
+    .agg(
+        F.first("gestor_nome", ignorenulls=True).alias("gestor_nome"),
+        F.first("administrador_nome", ignorenulls=True).alias("administrador_nome"),
+    )
+)
+
 dim_fii = (
     mensal_atual.withColumn("tipo", tipo)
     .join(imoveis_renda, "cnpj", "left")
     .join(inquilinos, "cnpj", "left")
+    .join(gestao, "cnpj", "left")
     .select(
         "ticker",
         "cnpj",
@@ -264,7 +277,9 @@ dim_fii = (
         F.round(F.months_between(F.current_date(), "data_funcionamento") / 12, 1).alias("anos_historico"),
         F.col("data_referencia").alias("data_informe_mensal"),
         "data_trimestre",
+        "gestor_nome",
+        "administrador_nome",
     )
 )
 gravar(dim_fii, "gold", "dim_fii",
-       "FIIs negociados em bolsa: tipo, número de imóveis e estados, concentração de inquilinos (regras 4.5)")
+       "FIIs negociados em bolsa: tipo, número de imóveis e estados, concentração de inquilinos (regras 4.5), gestora e administrador")

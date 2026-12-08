@@ -9,9 +9,11 @@ import { Aviso } from "@/components/ui/Aviso";
 import { EsqueletoSecao } from "@/components/ui/Esqueleto";
 import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { Secao } from "@/components/ui/ListaAgrupada";
+import { LogoAtivo } from "@/components/ui/LogoAtivo";
 import { SeloVeredito, type ValorVeredito } from "@/components/ui/SeloVeredito";
 import { ultimasConsultas } from "@/lib/dados/auditoria";
 import { dataHora, formatarNumero } from "@/lib/formato";
+import { logoDoAtivo } from "@/lib/logos";
 
 export const metadata: Metadata = { title: "Auditoria" };
 
@@ -62,7 +64,13 @@ async function ListaConsultas() {
               className="flex min-h-alvo flex-col gap-1 border-separador py-3 pr-4 hover:bg-preenchimento-3 [.linha+.linha>&]:border-t"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="min-w-0 text-manchete font-semibold text-rotulo">{c.texto}</span>
+                <span className="flex min-w-0 items-center gap-2 text-manchete font-semibold text-rotulo">
+                  {(() => {
+                    const logo = logoDoAtivo({ ticker: c.ativo_id, nomes: [c.ativo_nome, c.texto] });
+                    return logo ? <LogoAtivo logo={logo} tamanho={24} /> : null;
+                  })()}
+                  {c.texto}
+                </span>
                 <span className="numeros text-nota text-rotulo-2">{dataHora(c.criado_em)}</span>
               </span>
               <span className="flex flex-wrap items-center gap-2">
