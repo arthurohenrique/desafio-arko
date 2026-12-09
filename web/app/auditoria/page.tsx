@@ -12,15 +12,28 @@ import { Secao } from "@/components/ui/ListaAgrupada";
 import { LogoAtivo } from "@/components/ui/LogoAtivo";
 import { SeloVeredito, type ValorVeredito } from "@/components/ui/SeloVeredito";
 import { ultimasConsultas } from "@/lib/dados/auditoria";
+import { filosofia } from "@/lib/dados/consultas";
 import { dataHora, formatarNumero } from "@/lib/formato";
 import { logoDoAtivo } from "@/lib/logos";
 import { linkDaConsulta } from "@/lib/url";
 
 export const metadata: Metadata = { title: "Auditoria" };
 
+/** Nome de cada objetivo (config.objetivos, no Databricks); sem resposta, a tela mostra o código. */
+async function nomesDosObjetivos(): Promise<Map<string, string>> {
+  try {
+    const { objetivos } = await filosofia();
+    return new Map(objetivos.map((o) => [o.codigo, o.nome]));
+  } catch (erro) {
+    console.error(erro);
+    return new Map();
+  }
+}
+
 async function ListaConsultas() {
   await connection();
   let consultas;
+  const objetivos = nomesDosObjetivos();
   try {
     consultas = await ultimasConsultas(100);
   } catch (erro) {
@@ -55,6 +68,8 @@ async function ListaConsultas() {
     );
   }
 
+  const nomeObjetivo = await objetivos;
+
   return (
     <Secao titulo={`Últimas ${consultas.length} consultas`} rodape="Guardamos só o que a aplicação produziu: texto digitado, ativo identificado, veredito e regras decisivas.">
       <ul>
@@ -81,7 +96,7 @@ async function ListaConsultas() {
                   <span className="rounded-full bg-negativo-suave px-2.5 py-1 text-subtitulo font-semibold text-negativo">Erro</span>
                 )}
                 <span className="text-subtitulo text-rotulo-2">
-                  {[c.ativo_nome, c.objetivo && `objetivo ${c.objetivo}`, `${formatarNumero(c.duracao_ms / 1000)} s`].filter(Boolean).join(" · ")}
+                  {[c.ativo_nome, c.objetivo && (nomeObjetivo.get(c.objetivo) ?? c.objetivo), `${formatarNumero(c.duracao_ms / 1000)} s`].filter(Boolean).join(" · ")}
                 </span>
               </span>
               {c.regras_decisivas?.length ? (
